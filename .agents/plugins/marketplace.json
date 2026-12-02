@@ -1,5 +1,5 @@
 {
-  "name": "prism-chatgpt",
+  "name": "prism-windows",
   "interface": { "displayName": "Prism Local" },
   "plugins": [
     {

@@ -10,7 +10,7 @@ Prism 酒馆是 ChatGPT 桌面插件。选中的像素伙伴由独立 Windows �
 4. 在带有本地执行器的 Codex 或 Work 会话中打开 **Prism Tavern**。也可以在 PowerShell 运行下方命令打开酒馆入口。选角色或点下方名牌，保存后回到输入框查看阵容。
 
 ```powershell
-Start-Process -FilePath 'codex://plugins/prism@prism-chatgpt/app/open_prism_tavern' -WindowStyle Normal
+Start-Process -FilePath 'codex://plugins/prism@prism-windows/app/open_prism_tavern' -WindowStyle Normal
 ```
 
 酒馆提供四套主题、随系统主题和减少动态效果。浮层保留桌宠自己的颜色，并随当前窗口的物理屏幕坐标调整位置。店内的「启动浮层」要求伴随程序安装在默认位置。Windows 的托盘隐藏菜单中也能找到 Prism。
