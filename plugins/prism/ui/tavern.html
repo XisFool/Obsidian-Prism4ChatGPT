@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism Tavern</title>
+  <!-- prism-style -->
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Prism 酒馆</h1>
+        <p class="lede">点亮舞台上的伙伴，让它们在 ChatGPT 输入框上沿集合。</p>
+      </div>
+      <button type="button" id="start" disabled>启动浮层</button>
+    </header>
+    <section id="tavern" aria-label="选角舞台" inert></section>
+    <fieldset id="preferences" disabled>
+      <label>酒馆主题
+        <select id="theme">
+          <option value="auto">随系统</option>
+          <option value="obsidian">深空黑曜</option>
+          <option value="warm">暖炭玄岩</option>
+          <option value="crystal">白昼冷晶</option>
+          <option value="alabaster">暖白画册</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="enabled"> 显示输入框浮层</label>
+      <label><input type="checkbox" id="motion"> 减少动态效果</label>
+    </fieldset>
+    <p role="status" aria-live="polite">正在连接本地 Prism…</p>
+  </main>
+  <!-- prism-app -->
+</body>
+</html>

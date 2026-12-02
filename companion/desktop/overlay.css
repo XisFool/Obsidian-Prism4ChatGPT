@@ -1,0 +1,69 @@
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  pointer-events: none;
+}
+
+#seat { position: absolute; overflow: hidden; }
+#rig {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 84px;
+  overflow: visible;
+  transform-origin: bottom left;
+}
+
+.ag-v2-mascot-actor {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 96px;
+  height: 84px;
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.ag-v2-mascot-actor::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 22px);
+  bottom: 4px;
+  width: 44px;
+  height: 7px;
+  background: radial-gradient(ellipse, #10152360, transparent 71%);
+}
+
+.ag-v2-mascot-canvas {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 84px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.ag-v2-mini-pile {
+  position: absolute;
+  left: 12px;
+  bottom: 1px;
+  height: 32px;
+  display: none;
+  align-items: flex-end;
+  z-index: 20;
+}
+
+.ag-v2-mini-crab-canvas {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40px;
+  height: 32px;
+  image-rendering: pixelated;
+  transition: transform 160ms ease-out;
+}
+
+#seat[data-quiet] *, #rig [data-direct="1"] { transition: none; }

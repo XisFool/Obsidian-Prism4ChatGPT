@@ -1,0 +1,63 @@
+{
+  "name": "prism-chatgpt-companion",
+  "version": "0.1.0",
+  "description": "Prism companions for the ChatGPT Windows input box",
+  "author": "Obsidian Prism Windows contributors",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "electron .",
+    "package": "npm run build && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "44.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "org.obsidianprism.chatgpt",
+    "productName": "Prism ChatGPT",
+    "artifactName": "Prism-ChatGPT-${version}-win-${arch}.${ext}",
+    "directories": {
+      "output": "dist/package"
+    },
+    "files": [
+      "main.cjs",
+      "placement.cjs",
+      "preload.cjs",
+      "dist/settings.cjs",
+      "dist/overlay/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../windows/bin/Release/net10.0-windows/win-x64/publish",
+        "to": "locator"
+      },
+      {
+        "from": "../../LICENSE",
+        "to": "licenses/Prism-LICENSE.txt"
+      },
+      {
+        "from": "../../NOTICE",
+        "to": "licenses/Prism-NOTICE.txt"
+      },
+      {
+        "from": "../../THIRD_PARTY_NOTICES.md",
+        "to": "licenses/Prism-THIRD-PARTY-NOTICES.md"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": false
+    }
+  }
+}

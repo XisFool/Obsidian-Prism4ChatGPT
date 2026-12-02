@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "prism",
+  "version": "0.1.0",
+  "description": "Open the Prism Tavern and choose pixel companions for your ChatGPT input box.",
+  "license": "GPL-3.0-only"
+}

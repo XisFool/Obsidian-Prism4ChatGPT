@@ -1,0 +1,13 @@
+{
+  "name": "prism",
+  "version": "0.1.0",
+  "description": "Open the Prism Tavern and choose pixel companions for your ChatGPT input box.",
+  "license": "GPL-3.0-only",
+  "requires_local_executor": true,
+  "interface": {
+    "displayName": "Prism Tavern",
+    "shortDescription": "Choose your Prism companions",
+    "longDescription": "Pick your pixel companions in the Tavern. The Windows companion draws them above the ChatGPT input box.",
+    "category": "Productivity"
+  }
+}
