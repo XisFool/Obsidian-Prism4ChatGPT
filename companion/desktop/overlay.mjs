@@ -13,8 +13,10 @@ function render() {
     return;
   }
   const { x, bottom, width, height, roster, reducedMotion, theme } = frame;
-  const scale = Math.min(1, width / 388, height / 124);
-  const quiet = systemMotion.matches || reducedMotion;
+  // A short strip can fit the idle sprites, while jumps and water need the full height.
+  const staticStrip = height < 40;
+  const scale = Math.min(1, width / 388, height / (staticStrip ? 44 : 124));
+  const quiet = staticStrip || systemMotion.matches || reducedMotion;
   seat.hidden = false;
   seat.dataset.theme = theme;
   seat.toggleAttribute('data-quiet', quiet);

@@ -19,12 +19,12 @@ function placeStage(frame) {
   const left = Math.max(card.left, client.left);
   const right = Math.min(card.right, client.right);
   const top = Math.max(client.top, card.top - px(124));
-  if (card.top > client.bottom || right - left < px(126) || card.top - top < px(40)) return null;
+  if (card.top > client.bottom || right - left < px(126) || card.top - top < px(20)) return null;
 
   const centered = (left + right) / 2;
   let best = null;
   let bestScore = -Infinity;
-  for (const dipHeight of [124, 102, 82, 64, 50, 40]) {
+  for (const dipHeight of [124, 102, 82, 64, 50, 40, 32, 24, 20]) {
     const y = card.top - px(dipHeight);
     if (y < top) continue;
     let spans = [[left, right]];

@@ -21,3 +21,13 @@ test('a notice above the card leaves a safe lower strip, and a fully occupied st
   assert.equal(seat.y + seat.height, card.top);
   assert.equal(placeStage({ dpi: 192, card, client, obstacles: [{ ...banner, bottom: 550 }] }), null);
 });
+
+test('the temporary Chat greeting reserves a compact strip for stationary sprites', () => {
+  const card = { left: 964, top: 786, right: 2245, bottom: 874 };
+  const client = { left: 223, top: 70, right: 2403, bottom: 1590 };
+  const notice = { left: 1170, top: 703, right: 2039, bottom: 740 };
+  const seat = placeStage({ dpi: 192, card, client, obstacles: [notice] });
+  assert.equal(seat.y, 746);
+  assert.equal(seat.height, 40);
+  assert.equal(seat.bottom, card.top);
+});
