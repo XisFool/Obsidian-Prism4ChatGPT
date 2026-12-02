@@ -11,7 +11,6 @@ internal sealed class ComposerLocator
     private const string EditorClass = "ProseMirror";
     private const string CardPrefix = "ComposerLayoutBody-";
     private const string ChromePrefix = "ComposerChrome-";
-    private const string GreetingPrefix = "Greeting-";
     private static readonly TreeWalker Raw = TreeWalker.RawViewWalker;
     private static readonly System.Windows.Automation.Condition Editors = new AndCondition(
         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
@@ -120,7 +119,7 @@ internal sealed class ComposerLocator
     }
 
     private sealed record Candidate(AutomationElement Editor, AutomationElement Body, AutomationElement? Rail,
-        AutomationElement? Pane, AutomationElement? Document, AutomationElement? Greeting);
+        AutomationElement? Pane, AutomationElement? Document, AutomationElement? Home);
 
     private static Candidate? FindCardAncestors(AutomationElement editor)
     {
@@ -128,7 +127,7 @@ internal sealed class ComposerLocator
         AutomationElement? rail = null;
         AutomationElement? pane = null;
         AutomationElement? document = null;
-        AutomationElement? greeting = null;
+        AutomationElement? home = null;
         bool passedChrome = false;
         for (var node = Raw.GetParent(editor); node is not null; node = Raw.GetParent(node))
         {
@@ -149,24 +148,11 @@ internal sealed class ComposerLocator
             if (details.ClassName.StartsWith(ChromePrefix, StringComparison.Ordinal))
                 passedChrome = true;
             if (passedChrome && details.ClassName.Contains("group/home-composer-layout", StringComparison.Ordinal))
-                greeting = FindGreeting(node);
+                home = node;
             if (passedChrome && pane is null && details.ClassName.Contains("@container/left-panel", StringComparison.Ordinal))
                 pane = node;
         }
-        return body is null ? null : new Candidate(editor, body, rail, pane, document, greeting);
-    }
-
-    private static AutomationElement? FindGreeting(AutomationElement container, bool checkContents = true)
-    {
-        for (var node = Raw.GetFirstChild(container); node is not null; node = Raw.GetNextSibling(node))
-        {
-            string name = node.Current.ClassName;
-            if (name.StartsWith(GreetingPrefix, StringComparison.Ordinal))
-                return node;
-            if (checkContents && name == "contents" && FindGreeting(node, false) is { } greeting)
-                return greeting;
-        }
-        return null;
+        return body is null ? null : new Candidate(editor, body, rail, pane, document, home);
     }
 
     private static AutomationElement? FindAttachedRail(AutomationElement container)
@@ -227,10 +213,10 @@ internal sealed class ComposerLocator
         if (band.IsEmpty)
             return (true, []);
 
-        // The home banner can ignore hit testing while its heading and description remain visible.
-        if (candidate.Greeting is not null && !candidate.Greeting.Current.IsOffscreen)
+        // Home headings can ignore hit testing while their text remains visible.
+        if (candidate.Home is not null)
         {
-            foreach (AutomationElement label in candidate.Greeting.FindAll(TreeScope.Descendants, VisibleText))
+            foreach (AutomationElement label in candidate.Home.FindAll(TreeScope.Descendants, VisibleText))
             {
                 var box = RectOf(label.Current.BoundingRectangle).Intersect(band);
                 if (!box.IsEmpty)
