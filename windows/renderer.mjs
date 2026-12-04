@@ -3,6 +3,7 @@ import { createBackground } from './background.mjs';
 import { windowsDefaults, validateWindowsSnapshot } from '../shared/settings.cjs';
 
 const instanceKey = '__prismChatGptWindows';
+const tavernView = 'webview[title="打开酒馆"]';
 
 function visible(node) {
   if (!node?.isConnected || node.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
@@ -39,6 +40,14 @@ function findSurface(placement) {
   return null;
 }
 
+function coversWorkspace(view) {
+  if (!visible(view) || view.closest('[role="dialog"]') || getComputedStyle(view.parentElement).position !== 'fixed') {
+    return false;
+  }
+  const { left, right } = view.getBoundingClientRect();
+  return left <= innerWidth * 0.2 && right >= innerWidth - 1;
+}
+
 export function mount() {
   if (!document.body) return null;
   if (globalThis[instanceKey]) return globalThis[instanceKey];
@@ -48,13 +57,21 @@ export function mount() {
   const { signal } = events;
   let preferences = windowsDefaults;
   let disposed = false, frame = 0, lease;
+  let taverns = [];
+  const tavernResize = new ResizeObserver(schedule);
 
   function reconcile() {
     frame = 0;
     if (disposed || document.hidden) return;
     const placement = findComposer();
     pets.update({ ...preferences, enabled: preferences.desktopPets }, placement);
-    background.update(findSurface(placement), placement, preferences);
+    const views = [...document.querySelectorAll(tavernView)];
+    if (views.length !== taverns.length || views.some((view, index) => view !== taverns[index])) {
+      tavernResize.disconnect();
+      for (const view of views) tavernResize.observe(view);
+      taverns = views;
+    }
+    background.update(taverns.some(coversWorkspace) ? null : findSurface(placement), placement, preferences);
   }
 
   function schedule() {
@@ -77,6 +94,7 @@ export function mount() {
     cancelAnimationFrame(frame);
     events.abort();
     observer.disconnect();
+    tavernResize.disconnect();
     background.dispose();
     pets.dispose();
     if (globalThis[instanceKey] === api) delete globalThis[instanceKey];

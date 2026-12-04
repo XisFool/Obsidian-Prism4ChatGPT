@@ -4,15 +4,15 @@
 
 `0.2.0-preview.7` 在酒馆增加「聊天背景与波纹」。可以分别设置聊天背景、氛围光亮度、深色光晕范围、波纹强度和波纹触发方式。关闭波纹会保留底色、光晕和静态字符底纹。[原版设置](https://github.com/RMvdesi/obsidian-prism/blob/bf64fdc9ced2e485b60816e334601a565e1e144b/settings-panel.js#L2434-L2447) · [Prism4DSH 设置](https://github.com/Xintao-H/Obsidian-Prism4DSH/blob/31fd0c32fc27850f976156ef1481777994c82ff5/src/panel.js#L156-L167)
 
-本地交付文件见 [preview.7 安装包](../.agent_reports/prism-windows-preview7-20261204/installer/Prism-for-ChatGPT-0.2.0-preview.7-win-x64.exe)、[SHA-256](../.agent_reports/prism-windows-preview7-20261204/installer/Prism-for-ChatGPT-0.2.0-preview.7-win-x64.exe.sha256) 和 [验收记录](../.agent_reports/prism-windows-preview7-20261204/verification.md)。
+本地交付文件见 [preview.7 侧边栏修正版安装包](../.agent_reports/prism-windows-tavern-sidebar-20261204/installer/Prism-for-ChatGPT-0.2.0-preview.7-win-x64.exe)、[SHA-256](../.agent_reports/prism-windows-tavern-sidebar-20261204/installer/Prism-for-ChatGPT-0.2.0-preview.7-win-x64.exe.sha256) 和 [背景与波纹验收](../.agent_reports/prism-windows-preview7-20261204/verification.md)。
 
 升级沿用旧版背景开关。新增选项默认是 100% 氛围光、标准光晕范围、标准波纹、点击与打字，视觉效果与升级前一致。
 
 ### 商店版舞台
 
-商店版 `26.1123.13983.0` 的插件详情页给酒馆分配 420 CSS 像素，舞台实测约 403 × 227 CSS 像素。Windows 酒馆已声明侧边栏全局入口和全屏显示模式。在本机的 Codex 与 ChatGPT 模式下，侧边栏均未出现酒馆入口，全局深链也未打开酒馆。[官方入口说明](https://developers.openai.com/plugins/build/extensions#sidebar-apps) · [实测记录](../.agent_reports/prism-windows-preview6-20261204/verification.md#舞台与入口)
+在 Codex 左侧点「探索」，找到 **打开酒馆**，点该行右侧的「固定到侧边栏」。之后直接点左侧的「打开酒馆」即可进入全宽舞台。若同时安装了旧版，旧版条目显示为「Prism Tavern」。
 
-模拟宿主放宽到 620 CSS 像素时，舞台达到约 595 × 335 CSS 像素。[模拟宿主尺寸](../.agent_reports/prism-windows-preview6-20261204/evidence/fixture-layout.json)
+商店版 `26.1123.13983.0` 实测，侧边栏入口的舞台为 **864 × 486 CSS 像素**，插件详情页弹窗内约为 **403 × 227 CSS 像素**。进入舞台后可点左侧「首页」回到工作区。[侧边栏实机验收](../.agent_reports/prism-windows-tavern-sidebar-20261204/verification.md) · [详情页尺寸](../.agent_reports/prism-windows-preview6-20261204/verification.md#舞台与入口)
 
 ## 安装与使用
 
