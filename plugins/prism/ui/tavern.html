@@ -8,28 +8,128 @@
 </head>
 <body>
   <main>
-    <header>
-      <div>
-        <h1>Prism 酒馆</h1>
-        <p class="lede">点亮舞台上的伙伴，让它们在 ChatGPT 输入框上沿集合。</p>
+    <h1>Prism 酒馆</h1>
+    <div class="connection">
+      <p id="preference-status" role="status">正在连接本地 Prism…</p>
+      <button type="button" id="retry-preferences" hidden>重试读取偏好</button>
+    </div>
+    <section id="tavern" aria-label="桌宠选角舞台"></section>
+    <button type="button" id="stage-size" hidden>放大舞台</button>
+    <section id="prism-settings" aria-label="酒馆设置">
+      <fieldset id="preferences" disabled>
+        <label>酒馆主题
+          <select id="theme">
+            <option value="auto">随系统</option>
+            <option value="obsidian">深空黑曜</option>
+            <option value="warm">暖炭玄岩</option>
+            <option value="crystal">白昼冷晶</option>
+            <option value="alabaster">暖白画册</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="enabled"> 显示输入框浮层</label>
+        <label><input type="checkbox" id="motion"> 减少动态效果</label>
+      </fieldset>
+      <div class="settings-actions">
+        <button type="button" id="open-stage" aria-controls="tavern">打开桌宠选角舞台</button>
+        <button type="button" id="start" disabled>启动浮层</button>
       </div>
-      <button type="button" id="start" disabled>启动浮层</button>
-    </header>
-    <section id="tavern" aria-label="选角舞台" inert></section>
-    <fieldset id="preferences" disabled>
-      <label>酒馆主题
-        <select id="theme">
-          <option value="auto">随系统</option>
-          <option value="obsidian">深空黑曜</option>
-          <option value="warm">暖炭玄岩</option>
-          <option value="crystal">白昼冷晶</option>
-          <option value="alabaster">暖白画册</option>
-        </select>
-      </label>
-      <label><input type="checkbox" id="enabled"> 显示输入框浮层</label>
-      <label><input type="checkbox" id="motion"> 减少动态效果</label>
-    </fieldset>
-    <p role="status" aria-live="polite">正在连接本地 Prism…</p>
+      <p id="start-status" role="status"></p>
+      <template id="windows-settings">
+        <h2 class="settings-heading" id="appearance-heading">外观与版面</h2>
+        <fieldset class="settings-card" aria-labelledby="appearance-heading" disabled>
+          <div role="radiogroup" aria-labelledby="theme-title" aria-describedby="theme-description">
+            <div class="settings-row stacked-setting">
+              <div class="setting-copy">
+                <span id="theme-title">主题配色</span>
+                <span class="setting-description" id="theme-description">同步酒馆和聊天背景，随系统时跟随 ChatGPT 外观。</span>
+              </div>
+              <div class="setting-segments">
+                <label><input type="radio" name="theme" value="auto"><span>随系统</span></label>
+                <label><input type="radio" name="theme" value="obsidian"><span>深空黑曜</span></label>
+                <label><input type="radio" name="theme" value="warm"><span>暖炭玄岩</span></label>
+              </div>
+            </div>
+            <div class="settings-row">
+              <span class="setting-copy">浅色材质</span>
+              <div class="setting-segments">
+                <label><input type="radio" name="theme" value="crystal"><span>白昼冷晶</span></label>
+                <label><input type="radio" name="theme" value="alabaster"><span>暖白画册</span></label>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <h2 class="settings-heading" id="background-heading">聊天背景与波纹</h2>
+        <fieldset class="settings-card" aria-labelledby="background-heading" disabled>
+          <label class="settings-row">
+            <span class="setting-copy">
+              <span id="background-label">聊天背景</span>
+              <span class="setting-description" id="background-description">关闭后恢复 ChatGPT 原生背景。</span>
+            </span>
+            <input type="checkbox" id="chat-background" aria-labelledby="background-label" aria-describedby="background-description">
+          </label>
+          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ambient-glow-label">
+            <span class="setting-copy" id="ambient-glow-label">氛围光亮度</span>
+            <div class="setting-segments">
+              <label><input type="radio" name="ambientGlow" value="0"><span>关闭</span></label>
+              <label><input type="radio" name="ambientGlow" value="35"><span>35%</span></label>
+              <label><input type="radio" name="ambientGlow" value="70"><span>70%</span></label>
+              <label><input type="radio" name="ambientGlow" value="100"><span>100%</span></label>
+            </div>
+          </div>
+          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="dark-glow-label" aria-describedby="dark-glow-description">
+            <span class="setting-copy">
+              <span id="dark-glow-label">深色光晕范围</span>
+              <span class="setting-description" id="dark-glow-description">在 ChatGPT 使用深色外观时生效。</span>
+            </span>
+            <div class="setting-segments">
+              <label><input type="radio" name="darkGlowRange" value="narrow"><span>窄</span></label>
+              <label><input type="radio" name="darkGlowRange" value="standard"><span>标准</span></label>
+              <label><input type="radio" name="darkGlowRange" value="wide"><span>宽</span></label>
+            </div>
+          </div>
+          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ripple-strength-label" aria-describedby="ripple-strength-description">
+            <span class="setting-copy">
+              <span id="ripple-strength-label">波纹强度</span>
+              <span class="setting-description" id="ripple-strength-description">关闭波纹时保留静态背景。</span>
+            </span>
+            <div class="setting-segments">
+              <label><input type="radio" name="rippleStrength" value="off"><span>关闭</span></label>
+              <label><input type="radio" name="rippleStrength" value="subtle"><span>微光</span></label>
+              <label><input type="radio" name="rippleStrength" value="medium"><span>标准</span></label>
+              <label><input type="radio" name="rippleStrength" value="full"><span>鲜明</span></label>
+            </div>
+          </div>
+          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ripple-trigger-label">
+            <span class="setting-copy" id="ripple-trigger-label">波纹触发</span>
+            <div class="setting-segments">
+              <label><input type="radio" name="rippleTrigger" value="both"><span>点击与打字</span></label>
+              <label><input type="radio" name="rippleTrigger" value="click"><span>仅点击</span></label>
+              <label><input type="radio" name="rippleTrigger" value="typing"><span>仅打字</span></label>
+            </div>
+          </div>
+        </fieldset>
+        <h2 class="settings-heading" id="pets-heading">桌宠与动效</h2>
+        <div class="settings-card">
+          <fieldset aria-labelledby="pets-heading" disabled>
+            <label class="settings-row">
+              <span class="setting-copy">
+                <span id="pets-label">显示输入卡桌宠</span>
+                <span class="setting-description" id="pets-description">让已上场的桌宠出现在聊天输入框上沿。</span>
+              </span>
+              <input type="checkbox" id="pets" aria-labelledby="pets-label" aria-describedby="pets-description">
+            </label>
+            <label class="settings-row">
+              <span class="setting-copy">减少动态效果</span>
+              <input type="checkbox" id="motion">
+            </label>
+          </fieldset>
+          <div class="settings-row">
+            <span class="setting-copy">桌宠阵容</span>
+            <button type="button" id="open-stage" aria-controls="tavern">进入选角舞台</button>
+          </div>
+        </div>
+      </template>
+    </section>
   </main>
   <!-- prism-app -->
 </body>

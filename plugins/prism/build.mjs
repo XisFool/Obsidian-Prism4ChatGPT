@@ -1,11 +1,17 @@
 import { build } from 'esbuild';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const windowsEdition = process.argv[2] === '--windows';
+const output = windowsEdition ? process.argv[3] : 'dist';
+if (!output) throw new Error('Supply an output directory for the Windows bundle.');
+const define = { __PRISM_WINDOWS__: JSON.stringify(windowsEdition) };
 
 const [html, css] = await Promise.all([
   readFile('ui/tavern.html', 'utf8'),
   readFile('ui/tavern.css', 'utf8'),
 ]);
-await mkdir('dist', { recursive: true });
+await mkdir(output, { recursive: true });
 
 const [view, server] = await Promise.all([
   build({
@@ -17,6 +23,7 @@ const [view, server] = await Promise.all([
     minify: true,
     legalComments: 'inline',
     metafile: true,
+    define,
     write: false,
   }),
   build({
@@ -27,11 +34,12 @@ const [view, server] = await Promise.all([
     format: 'cjs',
     legalComments: 'inline',
     metafile: true,
-    outfile: 'dist/server.cjs',
+    define,
+    outfile: join(output, 'server.cjs'),
   }),
 ]);
 
-await writeFile('dist/tavern.html', html
+await writeFile(join(output, 'tavern.html'), html
   .replace('<!-- prism-style -->', () => `<style>${css}</style>`)
   .replace('<!-- prism-app -->', () => `<script>${view.outputFiles[0].text}</script>`));
 
@@ -49,4 +57,4 @@ const notices = await Promise.all([...packageDirs].sort().map(async directory =>
   const files = await Promise.all(names.map(name => readFile(directory + '/' + name, 'utf8')));
   return [`${pkg.name} ${pkg.version} (${pkg.license ?? 'see package license'})`, ...files].join('\n\n');
 }));
-await writeFile('dist/npm-notices.txt', notices.join('\n\n' + '-'.repeat(70) + '\n\n') + '\n');
+await writeFile(join(output, 'npm-notices.txt'), notices.join('\n\n' + '-'.repeat(70) + '\n\n') + '\n');

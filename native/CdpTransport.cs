@@ -1,0 +1,119 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net.WebSockets;
+using System.Text.Json;
+
+internal static class CdpTransport
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static async Task<int> WaitForEndpointAsync(LocalHost host, CancellationToken stop)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (!host.Exited && elapsed.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            stop.ThrowIfCancellationRequested();
+            if (host.VerifyProcess())
+            {
+                int? port = host.EndpointFile is { } file
+                    ? ReadPortFile(file)
+                    : TcpListenerOwner.SingleLoopbackPort(host.Pid);
+                if (port is > 0 and <= 65535 && TcpListenerOwner.IsLoopbackOnly(port.Value, host.Pid))
+                    return port.Value;
+            }
+            await Task.Delay(250, stop);
+        }
+        throw new HostException("Prism could not verify a private loopback debugging listener on the ChatGPT instance it started. Close that window and reopen ChatGPT normally to continue without Prism.");
+    }
+
+    private static int? ReadPortFile(string path)
+    {
+        try
+        {
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (input.Length > 1024) return null;
+            using var reader = new StreamReader(input);
+            return int.TryParse(reader.ReadLine(), NumberStyles.None, CultureInfo.InvariantCulture, out int port) ? port : null;
+        }
+        catch (IOException) { return null; }
+    }
+
+    public static async Task<Uri?> FindPageAsync(HttpClient http, int port, CancellationToken stop)
+    {
+        string body = await http.GetStringAsync($"http://127.0.0.1:{port}/json/list", stop);
+        using var document = JsonDocument.Parse(body);
+        if (document.RootElement.ValueKind != JsonValueKind.Array) return null;
+        Uri? endpoint = null;
+        foreach (var target in document.RootElement.EnumerateArray())
+        {
+            if (target.ValueKind != JsonValueKind.Object || GetString(target, "type") != "page" ||
+                !Uri.TryCreate(GetString(target, "url"), UriKind.Absolute, out var url) ||
+                url.Scheme != "app" || url.Host != "-" || url.AbsolutePath != "/index.html") continue;
+            if (endpoint is not null ||
+                !Uri.TryCreate(GetString(target, "webSocketDebuggerUrl"), UriKind.Absolute, out endpoint) ||
+                endpoint.Scheme != "ws" || endpoint.Host != "127.0.0.1" || endpoint.Port != port ||
+                endpoint.UserInfo.Length != 0 || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0 ||
+                !endpoint.AbsolutePath.StartsWith("/devtools/page/", StringComparison.Ordinal)) return null;
+        }
+        return endpoint;
+    }
+
+    public static string? GetString(JsonElement element, string field) =>
+        element.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    public static bool IsTransient(Exception exception) => exception is HttpRequestException or
+        WebSocketException or IOException or JsonException or OperationCanceledException;
+
+    internal sealed class Page(ClientWebSocket socket)
+    {
+        private readonly byte[] buffer = new byte[8192];
+        private int requestId;
+
+        public async Task<JsonElement> EvaluateAsync(string expression) => Value(await RequestAsync("Runtime.evaluate",
+            new { expression, returnByValue = true, silent = true }));
+
+        public async Task<string?> EvaluateHandleAsync(string expression)
+        {
+            var remote = await RequestAsync("Runtime.evaluate", new { expression, returnByValue = false, silent = true });
+            return remote.ValueKind == JsonValueKind.Object ? GetString(remote, "objectId") : null;
+        }
+
+        public async Task<JsonElement> InvokeAsync(string objectId, string functionDeclaration, params object?[] arguments) =>
+            Value(await RequestAsync("Runtime.callFunctionOn", new { objectId, functionDeclaration, returnByValue = true,
+                silent = true, arguments = arguments.Select(value => new { value }).ToArray() }));
+
+        public Task ReleaseAsync(string objectId) => RequestAsync("Runtime.releaseObject", new { objectId });
+
+        public Task InsertTextAsync(string value) => RequestAsync("Input.insertText", new { text = value });
+
+        private static JsonElement Value(JsonElement remote) =>
+            remote.ValueKind == JsonValueKind.Object && remote.TryGetProperty("value", out var value) ? value : default;
+
+        private async Task<JsonElement> RequestAsync(string method, object parameters)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            int id = ++requestId;
+            byte[] request = JsonSerializer.SerializeToUtf8Bytes(new { id, method, @params = parameters }, Json);
+            await socket.SendAsync(request.AsMemory(), WebSocketMessageType.Text, true, timeout.Token);
+
+            while (true)
+            {
+                using var message = new MemoryStream();
+                ValueWebSocketReceiveResult part;
+                do
+                {
+                    part = await socket.ReceiveAsync(buffer.AsMemory(), timeout.Token);
+                    if (part.MessageType != WebSocketMessageType.Text || message.Length + part.Count > 256 * 1024)
+                        throw new IOException("Invalid debugger response.");
+                    message.Write(buffer, 0, part.Count);
+                } while (!part.EndOfMessage);
+                using var response = JsonDocument.Parse(message.GetBuffer().AsMemory(0, (int)message.Length));
+                var body = response.RootElement;
+                if (!body.TryGetProperty("id", out var responseId) || responseId.GetInt32() != id) continue;
+                if (!body.TryGetProperty("result", out var evaluation) || evaluation.TryGetProperty("exceptionDetails", out _))
+                    throw new IOException("Renderer evaluation failed.");
+                return evaluation.TryGetProperty("result", out var result) ? result.Clone() : default;
+            }
+        }
+    }
+}

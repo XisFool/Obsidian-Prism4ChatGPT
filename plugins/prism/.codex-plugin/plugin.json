@@ -1,6 +1,6 @@
 {
   "name": "prism",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Open the Prism Tavern and choose pixel companions for your ChatGPT input box.",
   "license": "GPL-3.0-only",
   "requires_local_executor": true,

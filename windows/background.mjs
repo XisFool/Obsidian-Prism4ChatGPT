@@ -1,0 +1,242 @@
+import ripple from '../vendor/prism/ripple-core.js';
+
+const surfaceMarker = 'data-prism-windows-background';
+const blockedClick = 'button, a, input, select, textarea, label, [contenteditable], [role="button"], [role="menuitem"], [data-prism-native-pets]';
+const { cellWidth, cellHeight } = ripple.RIPPLE;
+const darkGlowScales = { narrow: 0.72, standard: 1, wide: 1.28 };
+const waveStrengths = { subtle: 0.55, medium: 1, full: 1.55 };
+
+// Match the Prism4DSH conversation colors for the native scheme. The other
+// scheme keeps the preset's tint while matching the host's text polarity.
+const themes = {
+  obsidian: {
+    spectrum: 'default',
+    dark: { base: '#0e0e11', ink: [146, 148, 156], wave: [214, 218, 228], glow: ['#316fb082', '#5a507958'] },
+    light: { base: '#f4f3f7', ink: [91, 93, 111], wave: [101, 111, 154], glow: ['#6d7aaf75', '#8a72ab45'] },
+  },
+  warm: {
+    spectrum: 'warm',
+    dark: { base: '#141413', ink: [180, 174, 162], wave: [217, 119, 87], glow: ['#b6754e83', '#d6a25350'] },
+    light: { base: '#f8f0e8', ink: [115, 86, 74], wave: [182, 82, 52], glow: ['#bf79477d', '#d5a16b50'] },
+  },
+  crystal: {
+    spectrum: 'default',
+    dark: { base: '#111925', ink: [121, 146, 181], wave: [103, 161, 255], glow: ['#426bbb8c', '#37aec257'] },
+    light: { base: '#f4f7fb', ink: [85, 102, 130], wave: [37, 99, 235], glow: ['#5183df9c', '#5ebad968'] },
+  },
+  alabaster: {
+    spectrum: 'warm',
+    dark: { base: '#201915', ink: [171, 148, 129], wave: [227, 151, 112], glow: ['#b6563c83', '#ca936553'] },
+    light: { base: '#f6f4ee', ink: [102, 92, 78], wave: [194, 89, 52], glow: ['#bd705686', '#d5a27c61'] },
+  },
+};
+
+export function createBackground() {
+  const style = document.createElement('style');
+  style.textContent = `[${surfaceMarker}] { isolation: isolate; }`;
+  const layer = document.createElement('div');
+  layer.dataset.prismWindowsRipples = '';
+  layer.setAttribute('aria-hidden', 'true');
+  Object.assign(layer.style, { position: 'absolute', inset: '0', zIndex: '-1', pointerEvents: 'none', overflow: 'hidden' });
+  const glow = document.createElement('div');
+  Object.assign(glow.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+  layer.append(glow);
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const scheme = matchMedia('(prefers-color-scheme: dark)');
+  const events = new AbortController();
+  const { signal } = events;
+  let surface, placement, state, canvas, field, waves, palette, paint;
+  let columns = 0, rows = 0, density = 0, frame = 0, lastFrame = 0, waveUntil = 0, lastInput = -Infinity;
+  let force2d = false, quiet, sleepDirty = false, fixed = false;
+  let composingInput;
+
+  function isDark() {
+    const root = document.documentElement;
+    if (root.classList.contains('dark') || root.dataset.theme === 'dark') return true;
+    if (root.classList.contains('light') || root.dataset.theme === 'light') return false;
+    return scheme.matches;
+  }
+
+  function disposeField() {
+    cancelAnimationFrame(frame);
+    frame = lastFrame = 0;
+    field?.dispose();
+    canvas?.remove();
+    canvas = field = waves = null;
+  }
+
+  function newField() {
+    disposeField();
+    canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(columns * cellWidth * density));
+    canvas.height = Math.max(1, Math.round(rows * cellHeight * density));
+    Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
+    layer.append(canvas);
+    waves = ripple.createWaveField(columns, rows);
+    field = ripple.createGlyphField(canvas, columns, rows, waves, {
+      prefer2D: force2d,
+      onContextLost: () => { force2d = true; sleepDirty = true; refresh(); },
+    });
+  }
+
+  function refresh() {
+    if (!surface?.isConnected || document.hidden) return;
+    const box = surface.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return;
+    if (fixed) {
+      Object.assign(layer.style, { left: `${box.left}px`, top: `${box.top}px`,
+        width: `${box.width}px`, height: `${box.height}px` });
+    }
+    const nextColumns = Math.ceil(box.width / cellWidth);
+    const nextRows = Math.ceil(box.height / cellHeight);
+    const nextDensity = Math.max(0.75, Math.min(devicePixelRatio, 1.5, 1700 / box.width, 1050 / box.height));
+    const nextQuiet = state.reducedMotion || reduced.matches || state.rippleStrength === 'off';
+    const dark = isDark();
+    const theme = themes[state.theme === 'auto' ? (dark ? 'obsidian' : 'crystal') : state.theme];
+    const nextPaint = dark ? theme.dark : theme.light;
+    const card = placement?.layout.getBoundingClientRect();
+    const x = Math.round(card ? card.left + card.width / 2 - box.left : box.width / 2);
+    const height = Math.round(Math.min(box.height * 0.32, Math.max(140, card ? box.bottom - card.top + 65 : 190)));
+    const range = dark ? darkGlowScales[state.darkGlowRange] : 1;
+    const [horizon, edge] = nextPaint.glow;
+    glow.style.opacity = state.ambientGlow / 100;
+    glow.style.background = `radial-gradient(ellipse ${27 * range}% ${height}px at ${x}px 106%, ${edge}, transparent), radial-gradient(ellipse ${61 * range}% ${height}px at ${x}px 102%, ${horizon}, transparent)`;
+
+    const geometryChanged = columns !== nextColumns || rows !== nextRows || density !== nextDensity;
+    const appearanceChanged = quiet !== nextQuiet || paint !== nextPaint;
+    columns = nextColumns;
+    rows = nextRows;
+    density = nextDensity;
+    quiet = nextQuiet;
+    if (paint !== nextPaint) {
+      paint = nextPaint;
+      layer.style.backgroundColor = paint.base;
+      palette = { dark, ink: paint.ink, wave: paint.wave, spectrum: theme.spectrum, conv: true,
+        alphaScale: dark ? 0.6 : 0.85, nebulaLiftScale: dark ? 0.4 : 0.75, prismStrength: dark ? 0.62 : 0.85 };
+    }
+    if (!field || geometryChanged || appearanceChanged || sleepDirty) {
+      sleepDirty = false;
+      newField();
+      field.draw(performance.now(), palette, true);
+    }
+  }
+
+  function advance(now) {
+    frame = 0;
+    if (!field || quiet || document.hidden || !surface?.isConnected) return;
+    if (now >= waveUntil) {
+      newField();
+      field.draw(now, palette, true);
+      return;
+    }
+    waves.advance(lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 1 / 60, 24);
+    lastFrame = now;
+    field.draw(now, palette, true);
+    if (field.busy()) frame = requestAnimationFrame(advance);
+    else {
+      lastFrame = 0;
+      field.invalidate();
+      field.draw(now, palette, true);
+    }
+  }
+
+  function disturb(x, y, typing) {
+    if (!field || quiet || document.hidden) return;
+    const box = surface.getBoundingClientRect();
+    if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) return;
+    waveUntil = performance.now() + 3800;
+    const pulse = typing
+      ? { radiusScale: 0.56, amplitudeScale: palette.dark ? 0.28 : 0.40, duration: 0.24, frequency: 6, loadWeight: 0.32 }
+      : palette.dark
+        ? { radiusScale: 0.87, amplitudeScale: 0.55, duration: 0.28, loadWeight: 0.72 }
+        : { radiusScale: 0.95, amplitudeScale: 0.82, duration: 0.34, loadWeight: 0.88 };
+    pulse.amplitudeScale *= waveStrengths[state.rippleStrength];
+    waves.disturb((x - box.left) * columns / box.width, (y - box.top) * rows / box.height, pulse);
+    if (!frame) frame = requestAnimationFrame(advance);
+  }
+
+  function click(event) {
+    if (state?.rippleTrigger === 'typing') return;
+    const target = event.target;
+    if (event.isTrusted && event.button === 0 && target instanceof Element && surface?.contains(target) &&
+        !target.closest(blockedClick) && !placement?.layout.contains(target) &&
+        !target.closest('p, h1, h2, h3, pre, [data-message-author-role]')) disturb(event.clientX, event.clientY, false);
+  }
+
+  function type(event) {
+    const editor = placement?.editor;
+    if (state?.rippleTrigger === 'click' || !editor?.contains(event.target)) return;
+    if (event.type === 'compositionend') {
+      // Chromium can report an untrusted compositionend after trusted IME input.
+      const matchesInput = composingInput?.editor === editor && composingInput.data === event.data;
+      composingInput = null;
+      if (!event.data || (!event.isTrusted && !matchesInput)) return;
+    } else {
+      if (!event.isTrusted) return;
+      composingInput = event.isComposing ? { editor, data: event.data } : null;
+      if (event.isComposing) return;
+    }
+    const now = performance.now();
+    if (now - lastInput < 95) return;
+    lastInput = now;
+    const selection = getSelection();
+    const caret = selection?.rangeCount && editor.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).getBoundingClientRect() : null;
+    const rect = editor.getBoundingClientRect();
+    disturb(caret?.height ? caret.left : rect.left + 18, placement.layout.getBoundingClientRect().top - 5, true);
+  }
+
+  const resize = new ResizeObserver(refresh);
+  window.addEventListener('scroll', () => { if (fixed) refresh(); }, { capture: true, passive: true, signal });
+  window.addEventListener('pointerdown', click, { capture: true, passive: true, signal });
+  document.addEventListener('input', type, { capture: true, signal });
+  document.addEventListener('compositionend', type, { capture: true, signal });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = lastFrame = 0;
+      sleepDirty = true;
+    } else refresh();
+  }, { signal });
+  reduced.addEventListener('change', refresh, { signal });
+  scheme.addEventListener('change', refresh, { signal });
+
+  function detach() {
+    resize.disconnect();
+    disposeField();
+    layer.remove();
+    style.remove();
+    surface?.removeAttribute(surfaceMarker);
+    surface = null;
+  }
+
+  return {
+    update(next, nextPlacement, preferences) {
+      state = preferences;
+      if (!state.backgroundRipples) next = null;
+      if (placement?.editor !== nextPlacement?.editor || !next || state.rippleTrigger === 'click') composingInput = null;
+      if (placement?.layout !== nextPlacement?.layout) {
+        if (placement?.layout) resize.unobserve(placement.layout);
+        if (nextPlacement?.layout && next === surface) resize.observe(nextPlacement.layout);
+      }
+      placement = nextPlacement;
+      if (next !== surface) {
+        detach();
+        surface = next;
+        if (surface) {
+          // A positioned native surface would change the containing block of its existing children.
+          fixed = getComputedStyle(surface).position === 'static';
+          Object.assign(layer.style, { position: fixed ? 'fixed' : 'absolute', inset: fixed ? 'auto' : '0', width: '', height: '' });
+          surface.setAttribute(surfaceMarker, '');
+          (document.head ?? document.documentElement).append(style);
+          surface.prepend(layer);
+          resize.observe(surface);
+          if (placement?.layout) resize.observe(placement.layout);
+        }
+      }
+      refresh();
+    },
+    dispose() { events.abort(); detach(); },
+  };
+}

@@ -146,10 +146,16 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
       });
     }
 
+    const labelStageCanvas = (cv, backend) => {
+      const title = uiText(getLang())?.mascotStageTitle || 'Mascot Casting Stage';
+      sa(cv, 'aria-label', `${title} (${backend})`);
+    };
+
     const createStageCanvas = () => {
       const cv = mk('canvas');
       sa(cv, 'data-ag-mascot-stage-canvas', '1');
-      sa(cv, 'aria-label', 'Mascot Casting Stage');
+      sa(cv, 'role', 'img');
+      labelStageCanvas(cv, 'Canvas 2D');
       cv.width = 0;
       cv.height = 0;
       if (cv.style) {
@@ -207,7 +213,6 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
     let lastArtSource = '';
     let webglStage = null;
     let webglBlocked = false;
-    let renderBackend = 'canvas2d';
     let ptrNormX = 0;
     let ptrNormY = 0;
     let ptrInside = false;
@@ -252,7 +257,7 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
       }
     };
 
-    const applyRosterChange = (nextRoster, ev) => {
+    const applyRosterChange = (nextRoster, ev, slot) => {
       if (ev && typeof ev === 'object' && handledGroupClicks) handledGroupClicks.add(ev);
       const prevR = readRoster();
       const encoded = encodeMascotSpec(nextRoster);
@@ -264,7 +269,7 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
         if (after > before) triggerSlotAnim(idx, 'cheer', now);
         else if (after === 0 && before > 0) triggerSlotAnim(idx, 'farewell', now);
       });
-      setMascotValue(encoded);
+      setMascotValue(encoded, slot);
       syncStageControls();
       syncRoot();
       if (isOpen) drawStageFrame(now, true);
@@ -280,7 +285,7 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
       } else {
         next[sl.key] = next[sl.key] > 0 ? 0 : 1;
       }
-      applyRosterChange(next, ev);
+      applyRosterChange(next, ev, sl.key);
     };
 
     // 构建 5 张精致像素阵营名牌开关按钮（零步进器、零 ×2 徽章，一键点亮/熄灯）
@@ -524,15 +529,23 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
       bindCanvasEvents(canvas);
     };
 
-    const handleWebglFallback = () => {
+    const releaseWebglStage = () => {
+      const previous = webglStage;
+      webglStage = null;
+      try { previous?.dispose(); } catch {}
+    };
+
+    const fallbackToCanvas2D = () => {
       webglBlocked = true;
-      if (webglStage) {
-        try { webglStage.dispose(); } catch {}
-        webglStage = null;
-      }
-      renderBackend = 'canvas2d';
+      releaseWebglStage();
+      // Even a failed WebGL setup can lock the original canvas to that context type.
       swapToFreshCanvas();
-      if (isOpen && !doc.hidden) drawStageFrame(nowMs(), true);
+    };
+
+    const handleContextLost = () => {
+      if (webglBlocked || disposed) return;
+      fallbackToCanvas2D();
+      drawStageFrame(nowMs(), true);
     };
 
     const ensureWebglStage = () => {
@@ -543,17 +556,17 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
         const inst = glEngine.createStage({
           canvas,
           doc,
-          onContextLost: handleWebglFallback,
+          onContextLost: handleContextLost,
           onAtlasReady: () => { if (isOpen && !doc.hidden) drawStageFrame(nowMs(), true); },
         });
         if (inst) {
           webglStage = inst;
-          renderBackend = 'webgl2';
           webglStage.setPointer(ptrNormX, ptrNormY, ptrInside);
+          labelStageCanvas(canvas, 'WebGL2');
           return webglStage;
         }
       } catch {}
-      renderBackend = 'canvas2d';
+      fallbackToCanvas2D();
       return null;
     };
 
@@ -634,18 +647,14 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
 
       // 2. 优先走 WebGL2 HD-2D 3D 视差像素舞台引擎
       const glInst = ensureWebglStage();
-      if (glInst && !glInst.isContextLost()) {
-        const ok = glInst.render(now, { dt, light, reducedMotion: reduced, art, tickIdx, slotInfos });
-        if (ok) {
-          renderBackend = 'webgl2';
-          return;
-        }
-        handleWebglFallback();
-        return;
+      if (glInst) {
+        try {
+          if (!glInst.isContextLost() && glInst.render(now, { dt, light, reducedMotion: reduced, art, tickIdx, slotInfos })) return;
+        } catch {}
+        fallbackToCanvas2D();
       }
 
       // 3. 优雅降级：16:9 多层视差 2.5D 星夜酒馆 Canvas 引擎（兼容无 WebGL2 / Mock 测试环境）
-      renderBackend = 'canvas2d';
       const dpr = ensureCanvasBacking();
       const ctx = canvas.getContext?.('2d');
       if (!ctx) return;
@@ -965,8 +974,9 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
     const reclaimStageVram = () => {
       stopLoop();
       if (webglStage) {
-        try { webglStage.dispose(); } catch {}
-        webglStage = null;
+        releaseWebglStage();
+        // Disposal deliberately loses the context. Reopening needs a new canvas.
+        if (!disposed) swapToFreshCanvas();
       }
       canvas.width = 0;
       canvas.height = 0;
@@ -1081,9 +1091,9 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
 
     const disposeStage = () => {
       if (disposed) return;
+      disposed = true;
       closeStage();
       stopDetachObserver();
-      disposed = true;
       unbindCanvasEvents(canvas);
       reclaimStageVram();
     };
@@ -1104,7 +1114,7 @@ export function createTavernStage(actors, prismTavern, isReducedMotion, options)
       isOpen: () => isOpen,
       getActiveRafId: () => rafId,
       getFrameCount: () => frameCount,
-      getBackend: () => renderBackend,
+      getBackend: () => webglStage ? 'webgl2' : 'canvas2d',
       getWebGLStats: () => (webglStage ? webglStage.getStats() : null),
       getArtSource: () => lastArtSource || resolveMascotArt()?.source || 'ch9-fallback',
       getSlotStates: () => slotStates.map((s) => ({ key: s.key, light: s.light, cheering: s.cheerUntil > nowMs(), farewell: s.farewellUntil > nowMs() })),

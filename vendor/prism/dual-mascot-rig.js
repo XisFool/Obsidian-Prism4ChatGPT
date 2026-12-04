@@ -1583,6 +1583,7 @@
     const OY = 17;
     const PEEK_Y = 3;
     const MINI_PEEK_Y = 2;
+    const canvasContextOptions = options.onCanvasPaint ? { willReadFrequently: true } : undefined;
 
     if (isFn(hostEl.removeChild)) {
       while (hostEl.firstChild) hostEl.removeChild(hostEl.firstChild);
@@ -1602,7 +1603,7 @@
       if (cv.style) Object.assign(cv.style, { pointerEvents: 'auto', cursor: 'grab', touchAction: 'none', transformOrigin: '20px 26px' });
       miniGroupEl.appendChild(cv);
       mc.canvas = cv;
-      mc._ctx = isFn(cv.getContext) ? (cv._ctx = cv.getContext('2d')) : null;
+      mc._ctx = isFn(cv.getContext) ? (cv._ctx = cv.getContext('2d', canvasContextOptions)) : null;
       mc.el = cv;
     });
     hostEl.appendChild(miniGroupEl);
@@ -1620,7 +1621,7 @@
       btn.appendChild(cv);
       actor.el = btn;
       actor.canvas = cv;
-      actor._ctx = isFn(cv.getContext) ? (cv._ctx = cv.getContext('2d')) : null;
+      actor._ctx = isFn(cv.getContext) ? (cv._ctx = cv.getContext('2d', canvasContextOptions)) : null;
       if (beforeNode?.parentNode === hostEl && isFn(hostEl.insertBefore)) hostEl.insertBefore(btn, beforeNode);
       else hostEl.appendChild(btn);
     };
@@ -1663,7 +1664,7 @@
       const cssH = 30;
       habitatCanvas.width = round(cssW * dpr);
       habitatCanvas.height = round(cssH * dpr);
-      const ctx = habitatCanvas._ctx || (habitatCanvas._ctx = habitatCanvas.getContext('2d'));
+      const ctx = habitatCanvas._ctx || (habitatCanvas._ctx = habitatCanvas.getContext('2d', canvasContextOptions));
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cssW, cssH);
@@ -1675,6 +1676,7 @@
       const hCells = spr.rows.length;
       const oy = max(0, floor(cssH / cell) - hCells);
       drawLayerSet(ctx, 0, oy, cell, PALETTES.clawd, [spr]);
+      options.onCanvasPaint?.(habitatCanvas);
       habitatCanvas.setAttribute('data-habitat-mode', mode);
     };
     renderHabitatProp(true);
@@ -2749,7 +2751,7 @@
         fxCanvas.height = th;
         if (fxCanvas.style) { fxCanvas.style.width = `${wCss}px`; fxCanvas.style.height = `${hCss}px`; }
       }
-      const ctx = fxCanvas._ctx || (fxCanvas._ctx = fxCanvas.getContext('2d'));
+      const ctx = fxCanvas._ctx || (fxCanvas._ctx = fxCanvas.getContext('2d', canvasContextOptions));
       if (!ctx) { chromaSparks.length = 0; releaseFxCanvas(); return; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, wCss, hCss);
@@ -2765,6 +2767,7 @@
         ctx.fillRect(round(sp.x / PX) * PX, round((hCss - 8 + sp.y) / PX) * PX, sp.size, sp.size);
       }
       if (!chromaSparks.length) releaseFxCanvas();
+      else options.onCanvasPaint?.(fxCanvas);
     };
 
     let lastChromaStepTick = -1;
@@ -3011,6 +3014,7 @@
             overlayPainter,
             rimPainter,
           });
+          options.onCanvasPaint?.(a.canvas);
           perfStats.canvasDraws += 1;
         }
       }
@@ -3164,6 +3168,7 @@
               mirror: targetMirror,
               tyPx: targetTy,
             });
+            options.onCanvasPaint?.(mc.canvas);
           }
           applyMiniTransform(mc, targetX, targetY, mz, mc.dragging || mc.ballisticActive ? mc.rot : 0);
         });
@@ -3261,14 +3266,17 @@
         mc.cooldownTick = -1;
         if (!mc.stackedOn) {
           mc.y = 0;
-          mc.px = mc.x;
-          mc.lastX = mc.x;
+          if (!options.preservePositionsOnReduce) {
+            mc.px = mc.x;
+            mc.lastX = mc.x;
+          }
         }
       });
       for (const a of activeMainActors()) {
         if (a.overridePose === 'carry') a.overrideUntil = 0;
       }
-      resetHomePositions(false);
+      if (options.preservePositionsOnReduce) enforceGroundSeparation();
+      else resetHomePositions(false);
     }
 
     const toggleChromaResonance = (now, targetCat = null) => {
@@ -3988,6 +3996,9 @@
     const startMiniBallistic = startEntityBallistic;
 
     const dragReleaseHooks = [];
+    const cancelPointerInteractions = () => {
+      for (const cancel of dragReleaseHooks) cancel();
+    };
     let dragRafPending = false;
     let dragRafId = 0;
     const cAF =
@@ -4027,6 +4038,9 @@
       const dragThreshold = mini ? 2.5 : 7;
       let downX = 0;
       let downY = 0;
+      let scaleX = 1;
+      let scaleY = 1;
+      let pointerId = null;
       let startX = 0;
       let startY = 0;
       let cachedA = 720;
@@ -4038,22 +4052,33 @@
       let petTimer = 0;
       let petTriggered = false;
 
+      const releaseCapture = () => {
+        const id = pointerId;
+        pointerId = null;
+        if (id != null) {
+          try { ent.el?.releasePointerCapture?.(id); } catch {}
+        }
+      };
+
       const onDown = (evt) => {
-        if (yieldMode === 'peek' || evt.button !== 0 || (mini && !miniPileEnabled)) return;
+        if (pointerId !== null || yieldMode === 'peek' || evt.button !== 0 || (mini && !miniPileEnabled)) return;
         evt.preventDefault();
         evt.stopPropagation();
         if (!mini && evt.altKey) {
           feedActor(ent, 'coffee');
           return;
         }
-        try { ent.el.setPointerCapture?.(evt.pointerId); } catch {}
+        pointerId = evt.pointerId;
+        try { ent.el.setPointerCapture?.(pointerId); } catch {}
+        const hr = hostEl.getBoundingClientRect?.();
+        scaleX = (hr?.width > 0 && hostEl.offsetWidth > 0) ? hr.width / hostEl.offsetWidth : 1;
+        scaleY = (hr?.height > 0 && hostEl.offsetHeight > 0) ? hr.height / hostEl.offsetHeight : 1;
         const downNow = nowMs();
         if (ent.glideUntil && downNow < ent.glideUntil) {
           ent.glideSeq = (ent.glideSeq || 0) + 1;
           ent.glideUntil = 0;
           try {
             const er = ent.el?.getBoundingClientRect?.();
-            const hr = hostEl?.getBoundingClientRect?.();
             const hasRect =
               er &&
               hr &&
@@ -4061,8 +4086,9 @@
               isFin(hr.left) &&
               ((isFin(er.width) && er.width > 0) || (isFin(er.right) && er.right > er.left));
             if (hasRect) {
-              if (mini) setEntWorldCx(ent, er.left - hr.left + 20);
-              else ent.x = clampActorX(er.left - hr.left);
+              const x = (er.left - hr.left) / scaleX;
+              if (mini) setEntWorldCx(ent, x + 20);
+              else ent.x = clampActorX(x);
             }
           } catch {}
           if (mini) {
@@ -4113,11 +4139,17 @@
       };
 
       const onMove = (evt) => {
-        if (lastMoveT === 0) return;
-        const dxTotal = evt.clientX - downX;
-        const dyTotal = evt.clientY - downY;
+        if (lastMoveT === 0 || evt.pointerId !== pointerId) return;
+        if (evt.pointerType === 'mouse' && !evt.buttons) {
+          cancelDragOnBlur(evt);
+          return;
+        }
+        const clientDx = evt.clientX - downX;
+        const clientDy = evt.clientY - downY;
+        const dxTotal = clientDx / scaleX;
+        const dyTotal = clientDy / scaleY;
         let justStarted = false;
-        if (!moved && Math.hypot(dxTotal, dyTotal) > dragThreshold) {
+        if (!moved && Math.hypot(clientDx, clientDy) > dragThreshold) {
           moved = true;
           justStarted = true;
           clearTimeout(petTimer);
@@ -4136,8 +4168,8 @@
         evt.stopPropagation?.();
         const now = nowMs();
         const dt = max(4, now - lastMoveT);
-        ent.vx = ent.vx * 0.4 + (((evt.clientX - lastMoveX) / dt) * 16) * 0.6;
-        ent.vy = ent.vy * 0.4 + (((evt.clientY - lastMoveY) / dt) * 16) * 0.6;
+        ent.vx = ent.vx * 0.4 + (((evt.clientX - lastMoveX) / scaleX / dt) * 16) * 0.6;
+        ent.vy = ent.vy * 0.4 + (((evt.clientY - lastMoveY) / scaleY / dt) * 16) * 0.6;
         ent.rot = clamp(-ent.vx * 0.7, -14, 14);
         lastMoveX = evt.clientX;
         lastMoveY = evt.clientY;
@@ -4194,9 +4226,9 @@
       };
 
       const onUp = (evt) => {
-        if (lastMoveT === 0) return;
+        if (lastMoveT === 0 || evt.pointerId !== pointerId) return;
         clearTimeout(petTimer);
-        ent.el.releasePointerCapture?.(evt.pointerId);
+        releaseCapture();
         const prevMoveT = lastMoveT;
         lastMoveT = 0;
 
@@ -4231,10 +4263,12 @@
         }
       };
 
-      const cancelDragOnBlur = () => {
+      const cancelDragOnBlur = (evt) => {
+        if (evt && evt.pointerId !== pointerId) return;
         if (lastMoveT === 0 && !ent.dragging) return;
         clearTimeout(petTimer);
         lastMoveT = 0;
+        releaseCapture();
         if (moved || ent.dragging) {
           moved = false;
           ent.dragging = false;
@@ -4259,9 +4293,11 @@
       ent.el.addEventListener('pointerdown', onDown);
       ent.el.addEventListener('pointermove', onMove);
       ent.el.addEventListener('pointerup', onUp);
-      ent.el.addEventListener('pointercancel', onUp);
+      ent.el.addEventListener('pointercancel', cancelDragOnBlur);
+      ent.el.addEventListener('lostpointercapture', cancelDragOnBlur);
       if (!mini) ent.el.addEventListener('contextmenu', onContextMenu);
       const unbind = () => {
+        cancelDragOnBlur();
         clearTimeout(petTimer);
         const idx = dragReleaseHooks.indexOf(cancelDragOnBlur);
         if (idx >= 0) dragReleaseHooks.splice(idx, 1);
@@ -4269,7 +4305,8 @@
           ent.el.removeEventListener('pointerdown', onDown);
           ent.el.removeEventListener('pointermove', onMove);
           ent.el.removeEventListener('pointerup', onUp);
-          ent.el.removeEventListener('pointercancel', onUp);
+          ent.el.removeEventListener('pointercancel', cancelDragOnBlur);
+          ent.el.removeEventListener('lostpointercapture', cancelDragOnBlur);
           if (!mini) ent.el.removeEventListener('contextmenu', onContextMenu);
         }
       };
@@ -4366,7 +4403,7 @@
     const onWBlur = () => {
       if (disposed) return;
       wb = true;
-      for (let i = 0; i < dragReleaseHooks.length; i++) dragReleaseHooks[i]();
+      cancelPointerInteractions();
       syncHeartbeat();
     };
     const onWFocus = () => { wb = false; syncPwr(); };
@@ -5345,6 +5382,7 @@
       park(on = true) {
         if (disposed) return;
         parked = !!on;
+        if (parked) cancelPointerInteractions();
         syncHeartbeat();
         if (parked) {
           reclaimStageVram();
@@ -5359,6 +5397,7 @@
         if (!isVramSleepState() && !isWindowBlurred() && !isPpOpen()) renderAllFrames();
       },
       syncPowerState: syncPwr,
+      cancelPointerInteractions,
       dispose() {
         disposed = true;
         rim.on = false;

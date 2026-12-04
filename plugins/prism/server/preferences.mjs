@@ -3,23 +3,29 @@ import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import lock from 'proper-lockfile';
-import { defaults, validateSnapshot } from '../../../shared/settings.cjs';
+import { applyPreferencePatch, defaults, validateSnapshot, windowsDefaults, validateWindowsSnapshot } from '../../../shared/settings.cjs';
 
-export function preferenceStore(directory) {
+export function preferenceStore(directory, legacyDirectory) {
   const filename = join(directory, 'preferences.json');
+  const initial = legacyDirectory ? windowsDefaults : defaults;
+  const validate = legacyDirectory ? validateWindowsSnapshot : validateSnapshot;
 
-  async function read() {
+  async function readFileState(path, validator) {
     try {
-      const state = validateSnapshot(JSON.parse(await readFile(filename, 'utf8')));
-      return state ? { state, repaired: false } : { state: defaults, repaired: true };
+      return { state: validator(JSON.parse(await readFile(path, 'utf8'))) };
     } catch (error) {
-      if (error.code === 'ENOENT') return { state: defaults, repaired: false };
-      if (error instanceof SyntaxError) return { state: defaults, repaired: true };
+      if (error.code === 'ENOENT') return null;
+      if (error instanceof SyntaxError) return { state: null };
       throw error;
     }
   }
 
-  async function update(patch) {
+  async function load() {
+    const record = await readFileState(filename, validate);
+    return record && { state: record.state ?? initial, repaired: !record.state };
+  }
+
+  async function withLock(operation) {
     await mkdir(directory, { recursive: true });
     const release = await lock.lock(filename, {
       realpath: false,
@@ -27,36 +33,64 @@ export function preferenceStore(directory) {
       retries: { retries: 44, minTimeout: 50, maxTimeout: 270, factor: 1.5 },
     });
     try {
-      const previous = await read();
-      const state = validateSnapshot({ ...previous.state, ...patch });
-      if (!state) throw new Error('Invalid Prism preferences');
-      const temp = join(directory, `.preferences-${randomUUID()}.tmp`);
-      const handle = await open(temp, 'wx', 0o600);
-      try {
-        try {
-          await handle.writeFile(JSON.stringify(state, null, 2) + '\n');
-          await handle.sync();
-        } finally {
-          await handle.close();
-        }
-        for (let attempt = 0; ; attempt++) {
-          try {
-            await rename(temp, filename);
-            break;
-          } catch (error) {
-            if (!['EACCES', 'EPERM', 'EBUSY'].includes(error.code) || attempt >= 4) throw error;
-            await delay(30 * (attempt + 1));
-          }
-        }
-      } finally {
-        await unlink(temp).catch(error => {
-          if (error.code !== 'ENOENT') throw error;
-        });
-      }
-      return { state, repaired: previous.repaired };
+      return await operation();
     } finally {
       await release();
     }
+  }
+
+  async function write(state) {
+    const temp = join(directory, `.preferences-${randomUUID()}.tmp`);
+    const handle = await open(temp, 'wx', 0o600);
+    try {
+      try {
+        await handle.writeFile(JSON.stringify(state, null, 2) + '\n');
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await rename(temp, filename);
+          break;
+        } catch (error) {
+          if (!['EACCES', 'EPERM', 'EBUSY'].includes(error.code) || attempt >= 4) throw error;
+          await delay(30 * (attempt + 1));
+        }
+      }
+    } finally {
+      await unlink(temp).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+    }
+  }
+
+  async function migrate() {
+    const previous = await readFileState(join(legacyDirectory, 'preferences.json'), validateSnapshot);
+    return previous?.state ? { ...initial, roster: previous.state.roster } : initial;
+  }
+
+  async function read() {
+    const current = await load();
+    if (current || !legacyDirectory) return current ?? { state: initial, repaired: false };
+    return withLock(async () => {
+      const existing = await load();
+      if (existing) return existing;
+      const state = await migrate();
+      await write(state);
+      return { state, repaired: false };
+    });
+  }
+
+  async function update(patch) {
+    return withLock(async () => {
+      const previous = await load();
+      const base = previous?.state ?? (legacyDirectory ? await migrate() : initial);
+      const state = validate(applyPreferencePatch(base, patch));
+      if (!state) throw new Error('Invalid Prism preferences');
+      await write(state);
+      return { state, repaired: previous?.repaired ?? false };
+    });
   }
 
   return { read, update };

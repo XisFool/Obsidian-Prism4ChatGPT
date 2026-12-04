@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "prism_windows_preview": {
+      "type": "stdio",
+      "command": "./runtime/node.exe",
+      "args": ["${PLUGIN_ROOT}/dist/server.cjs"]
+    }
+  }
+}

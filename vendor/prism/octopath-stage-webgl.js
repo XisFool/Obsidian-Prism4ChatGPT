@@ -1186,6 +1186,8 @@ void main() {
 
     // 无缝热插拔外部美术图集（globalThis.__agOctopathTavernAtlas）
     const tryBindExternalAtlas = () => {
+      // The Windows native stage uses its bundled drawing assets (2026-12-04).
+      if (opts.allowExternalAtlas === false) return;
       const ext = (root && root.__agOctopathTavernAtlas) || (win && win.__agOctopathTavernAtlas) || null;
       if (!ext || ext === atlasBoundRef || typeof Image !== 'function') return;
       atlasBoundRef = ext;
