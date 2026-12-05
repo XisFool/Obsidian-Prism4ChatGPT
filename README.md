@@ -2,33 +2,33 @@
 
 ## 当前预览版
 
-`0.2.0-preview.7` 在酒馆增加「聊天背景与波纹」。可以分别设置聊天背景、氛围光亮度、深色光晕范围、波纹强度和波纹触发方式。关闭波纹会保留底色、光晕和静态字符底纹。[原版设置](https://github.com/RMvdesi/obsidian-prism/blob/bf64fdc9ced2e485b60816e334601a565e1e144b/settings-panel.js#L2434-L2447) · [Prism4DSH 设置](https://github.com/Xintao-H/Obsidian-Prism4DSH/blob/31fd0c32fc27850f976156ef1481777994c82ff5/src/panel.js#L156-L167)
+`0.2.0-preview.9` 打开酒馆时先显示设置。点「进入选角舞台」可以调整阵容。设置页和选角舞台都可以向下滚动，把底部控件移到浮动输入栏上方。
 
-本地交付文件见 [preview.7 侧边栏修正版安装包](../.agent_reports/prism-windows-tavern-sidebar-20261204/installer/Prism-for-ChatGPT-0.2.0-preview.7-win-x64.exe)、[SHA-256](../.agent_reports/prism-windows-tavern-sidebar-20261204/installer/Prism-for-ChatGPT-0.2.0-preview.7-win-x64.exe.sha256) 和 [背景与波纹验收](../.agent_reports/prism-windows-preview7-20261204/verification.md)。
+本地交付目录为仓库同级的 `.agent_reports/prism-windows-preview9-20261205/`，其中包含安装包、SHA-256 和隔离客户端验收记录。仅克隆源码时，可以按下方的[构建与验证](#构建与验证)生成安装包。
 
 升级沿用旧版背景开关。新增选项默认是 100% 氛围光、标准光晕范围、标准波纹、点击与打字，视觉效果与升级前一致。
 
 ### 商店版舞台
 
-在 Codex 左侧点「探索」，找到 **打开酒馆**，点该行右侧的「固定到侧边栏」。之后直接点左侧的「打开酒馆」即可进入全宽舞台。若同时安装了旧版，旧版条目显示为「Prism Tavern」。
+在 Codex 左侧点「探索」，找到 **打开酒馆**，点该行右侧的「固定到侧边栏」。之后点左侧的「打开酒馆」进入设置，在「桌宠阵容」一行点 **进入选角舞台**。若同时安装了旧版，旧版条目显示为「Prism Tavern」。
 
 商店版 `26.1123.13983.0` 实测，侧边栏入口的舞台为 **864 × 486 CSS 像素**，插件详情页弹窗内约为 **403 × 227 CSS 像素**。进入舞台后可点左侧「首页」回到工作区。[侧边栏实机验收](../.agent_reports/prism-windows-tavern-sidebar-20261204/verification.md) · [详情页尺寸](../.agent_reports/prism-windows-preview6-20261204/verification.md#舞台与入口)
 
 ## 安装与使用
 
-1. 安装微软商店版 ChatGPT，再运行 `Prism-for-ChatGPT-0.2.0-preview.7-win-x64.exe`。安装器会注册酒馆插件并随包提供运行环境。
+1. 安装微软商店版 ChatGPT，再运行 `Prism-for-ChatGPT-0.2.0-preview.9-win-x64.exe`。安装器会注册酒馆插件并随包提供运行环境，原有预览版可直接覆盖升级。
 2. 如果 ChatGPT 已运行，在「文件」菜单选择「退出 ChatGPT」，再从开始菜单打开 **ChatGPT + Prism**。默认在聊天内容区点击空白处或在输入框打字时会触发波纹。
-3. 在客户端进入 **插件 → Prism Tavern Preview → 打开酒馆**。如果舞台已收起，点 **进入选角舞台**，再点角色名牌。回到聊天页，选中的桌宠会出现在输入框上沿，阵容会跨重启保留。空阵容时桌宠隐藏。
+3. 在客户端进入 **插件 → Prism Tavern Preview → 打开酒馆**。点 **进入选角舞台**，再点角色名牌。点 **返回设置** 可继续调整外观。回到聊天页，选中的桌宠会出现在输入框上沿，阵容会跨重启保留。空阵容时桌宠隐藏。
 
 如果酒馆能保存主题，聊天页却同时缺少底纹、波纹和已上场的桌宠，可在任务管理器检查 `Prism.Windows.exe`。酒馆通过插件独立运行，聊天区的主题和波纹需要 **ChatGPT + Prism** 启动器持续运行。按第 2 步启动后，后续切换酒馆主题即可实时更新聊天区。
 
-插件详情页提供「聊天背景」「显示输入卡桌宠」和「减少动态效果」三个快捷开关。打开酒馆并点「返回设置」可调整更多选项。系统或酒馆开启减少动态效果时，静态背景仍可显示。酒馆主题会同步到聊天背景。随系统时，聊天背景按 ChatGPT 的深浅外观选深空黑曜或白昼冷晶。手动选主题时，聊天背景保留该主题色调，并把底色明度适配到 ChatGPT 的正文颜色。[主题与波纹核对表](../.agent_reports/prism-chatgpt-windows-fidelity-20261203.md)
+插件详情页提供「聊天背景」「显示输入卡桌宠」和「减少动态效果」三个快捷开关。打开酒馆可调整更多选项。系统或酒馆开启减少动态效果时，静态背景仍可显示。酒馆主题会同步到聊天背景。随系统时，聊天背景按 ChatGPT 的深浅外观选深空黑曜或白昼冷晶。手动选主题时，聊天背景保留该主题色调，并把底色明度适配到 ChatGPT 的正文颜色。[主题与波纹核对表](../.agent_reports/prism-chatgpt-windows-fidelity-20261203.md)
 
 ## 启动器与酒馆插件
 
-- **ChatGPT + Prism** 启动正式商店客户端，通过本机回环连接挂载波纹和输入卡桌宠。绘制层读取当前用户的预览版偏好。
+- **ChatGPT + Prism** 是安装器创建的 Windows 开始菜单快捷方式。它打开已安装的商店版 ChatGPT，并通过本机回环连接挂载背景、波纹和输入卡桌宠。绘制层读取当前用户的预览版偏好。使用原来的 **ChatGPT** 入口时，可以开酒馆设置，聊天区会使用原生外观。
 - **Prism Tavern Preview** 通过 ChatGPT 的 MCP App 接口在插件详情页打开酒馆。随包注册的本地 MCP 服务保存选角和开关，偏好位于 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`。[插件详情页设置接口](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#structured-settings)
-- 旧版 **Prism Tavern** 使用独立的 `prism@prism-windows` 注册和 `%LOCALAPPDATA%\PrismChatGPT\preferences.json`。Windows 预览版使用 `prism@prism-windows-preview`。
+- Windows 预览版只需保留 **Prism Tavern Preview**（`prism@prism-windows-preview`）。若插件列表里还有旧版 **Prism Tavern**（`prism@prism-windows`），可以在插件管理中卸载它。旧版偏好单独保存在 `%LOCALAPPDATA%\PrismChatGPT\preferences.json`，可供日后恢复旧版。
 
 ## 停用与卸载
 
