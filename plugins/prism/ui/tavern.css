@@ -127,10 +127,17 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
   mask-image: radial-gradient(circle at right 28px top 28px, transparent 13px, black 14px);
 }
 
+/* Some desktop hosts overlay the floating composer without reporting a safe-area inset. */
+[data-prism-windows] {
+  --composer-clearance: max(clamp(120px, 40dvh, 320px), calc(var(--host-bottom-inset, 0px) + 12px));
+  scroll-padding-block-end: var(--composer-clearance);
+}
+
 [data-prism-windows] main {
   display: grid;
   max-width: 900px;
   padding: clamp(8px, 2vw, 18px);
+  padding-block-end: var(--composer-clearance);
 }
 
 [data-prism-windows] h1 {

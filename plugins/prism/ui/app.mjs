@@ -87,7 +87,7 @@ const stage = createTavernStage(actors, tavernWebgl, isReduced, {
     if (selected) save({ rosterSlots: { [slot]: Boolean(selected[slot === 'm' ? 'minis' : slot]) } });
   },
   isLightThemeNow: () => ['crystal', 'alabaster'].includes(displayTheme()),
-  syncRoot: () => { if (!stage.isOpen()) openStage.focus(); },
+  syncRoot: () => { if (!stage.isOpen() && (!windowsEdition || !document.hidden)) openStage.focus(); },
   BTN: 'prism-stage-button',
 });
 const stageControls = stage.el.querySelectorAll('[data-ag-stage-frame], [data-ag-stage-dock], [data-ag-stage-presets]');
@@ -98,6 +98,9 @@ let displayMode = 'inline';
 let displayModes = [];
 
 function updatePresentation(context) {
+  if (windowsEdition && Number.isFinite(context?.safeAreaInsets?.bottom)) {
+    root.style.setProperty('--host-bottom-inset', `${context.safeAreaInsets.bottom}px`);
+  }
   if (context?.displayMode) displayMode = context.displayMode;
   if (context?.availableDisplayModes) displayModes = context.availableDisplayModes;
   const fullscreen = displayMode === 'fullscreen';
@@ -319,7 +322,7 @@ const viewVisibility = new IntersectionObserver(entries => {
 function dispose() {
   viewVisibility.disconnect();
   window.removeEventListener('focus', refreshPreferences);
-  document.removeEventListener('visibilitychange', refreshPreferences);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
   stage.dispose();
 }
 app.onteardown = async () => {
@@ -329,10 +332,18 @@ app.onteardown = async () => {
 systemMotion.addEventListener('change', render);
 systemTheme.addEventListener('change', render);
 window.addEventListener('focus', refreshPreferences);
-document.addEventListener('visibilitychange', refreshPreferences);
+document.addEventListener('visibilitychange', onVisibilityChange);
+function onVisibilityChange() {
+  // The sidebar hides and reuses the webview when the user leaves the tavern.
+  if (windowsEdition && document.hidden && stage.isOpen()) {
+    stage.close();
+    window.scrollTo(0, 0);
+  }
+  void refreshPreferences();
+}
 window.addEventListener('pagehide', dispose, { once: true });
 viewVisibility.observe(document.querySelector('main'));
 
 render();
-stage.open();
+if (!windowsEdition) stage.open();
 void loadPreferences();
