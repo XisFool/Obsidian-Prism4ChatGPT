@@ -12,7 +12,7 @@ import { preferenceDirectory } from '../../../shared/preference-path.cjs';
 import { preferenceStore } from './preferences.mjs';
 
 const windowsEdition = typeof __PRISM_WINDOWS__ !== 'undefined' && __PRISM_WINDOWS__;
-const identity = { name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.7' : '0.1.2' };
+const identity = { name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.9' : '0.1.2' };
 const uri = `ui://prism/tavern-v${identity.version}.html`;
 const server = new McpServer(identity);
 const store = preferenceStore(preferenceDirectory(windowsEdition), windowsEdition ? preferenceDirectory() : undefined);

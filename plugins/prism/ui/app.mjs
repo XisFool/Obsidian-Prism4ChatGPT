@@ -43,7 +43,7 @@ const pets = document.querySelector('#pets');
 const motion = document.querySelector('#motion');
 const systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-const app = new App({ name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.7' : '0.1.2' },
+const app = new App({ name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.9' : '0.1.2' },
   windowsEdition ? { availableDisplayModes: ['inline', 'fullscreen'] } : {});
 let state = windowsEdition ? windowsDefaults : defaults;
 let confirmedState;
