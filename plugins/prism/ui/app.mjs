@@ -85,9 +85,9 @@ function showPreferenceStatus(message, isError = false) {
 }
 
 function displayTheme() {
-  return state.theme === 'auto' || state.theme === 'host'
-    ? (hostTheme ?? (systemTheme.matches ? 'dark' : 'light')) === 'dark' ? 'obsidian' : 'crystal'
-    : state.theme;
+  if (!windowsEdition && state.theme !== 'auto' && state.theme !== 'host') return state.theme;
+  const dark = hostTheme === 'dark' || (hostTheme !== 'light' && systemTheme.matches);
+  return dark ? 'obsidian' : 'crystal';
 }
 const isReduced = () => state.reducedMotion || (!state.ignoreReducedMotion && systemMotion.matches);
 function syncTabs() {
@@ -202,14 +202,14 @@ function render() {
       darkAuraStyleDescription.textContent = state.ambientGlow === 0
         ? '氛围光为关闭状态，底部极光暂不显示。'
         : isLight
-          ? '当前为浅色外观，深色极光风格仅在深色外观生效。'
+          ? '聊天背景当前使用浅色外观，深色极光风格在深色外观下生效。'
           : '深色外观下的地平线极光着色器样式。';
     }
     if (darkGlowDescription) {
       darkGlowDescription.textContent = state.ambientGlow === 0
         ? '氛围光为关闭状态，底部光晕暂不显示。'
         : isLight
-          ? '当前为浅色外观，深色光晕范围仅在深色外观生效。'
+          ? '聊天背景当前使用浅色外观，深色光晕范围在深色外观下生效。'
           : '在 ChatGPT 使用深色外观时生效。';
     }
     if (pointerAuraRow) {
@@ -434,7 +434,7 @@ start?.addEventListener('click', async () => {
 });
 
 app.onhostcontextchanged = context => {
-  if (context.theme) hostTheme = context.theme;
+  if (context.theme === 'dark' || context.theme === 'light') hostTheme = context.theme;
   updatePresentation(context);
   render();
 };

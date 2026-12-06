@@ -1,5 +1,10 @@
 import actors from '../vendor/prism/dual-mascot-rig.js';
 
+const canvasHeight = 84;
+const groundInset = 3;
+const minimumPerchWidth = 170;
+const perchScale = rect => Math.min(1, rect.width / 390, Math.max(0.65, rect.top / canvasHeight));
+
 const petStyle = `
 :host { position:fixed; z-index:15; pointer-events:none; user-select:none; overflow:visible }
 :host([hidden]) { display:none }
@@ -29,7 +34,7 @@ export function createPets() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   const listener = { signal: events.signal };
-  let rig, editor, composer, card, anchor, state, placement, frame = 0;
+  let rig, editor, composer, card, anchor, rail, activePerch, state, placement, frame = 0;
   let running = false, previousId = null, sleeping = true;
 
   function type(event) {
@@ -65,21 +70,47 @@ export function createPets() {
       return;
     }
     const cardRect = card.getBoundingClientRect();
-    const top = placement.floating ? anchor.getBoundingClientRect().top : cardRect.top;
-    const rect = { left: cardRect.left, right: cardRect.right, width: cardRect.width, height: cardRect.height, top };
-    if (rect.height <= 0 || rect.width < 170 || rect.top < 38 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) {
+    let perchAnchor = anchor;
+    let alignGround = Boolean(placement.petAnchor);
+    let rect = cardRect;
+    if (alignGround) {
+      rect = anchor.getBoundingClientRect();
+      const above = rail?.getBoundingClientRect();
+      const stageTop = rect.top - (canvasHeight - groundInset) * perchScale(rect);
+      if (above?.height > 0 && above.top < rect.top && above.bottom > stageTop &&
+          above.left < rect.right && above.right > rect.left) {
+        if (above.width >= minimumPerchWidth && above.top >= 38) {
+          perchAnchor = rail;
+          rect = above;
+        } else {
+          perchAnchor = card;
+          rect = cardRect;
+          alignGround = false;
+        }
+      }
+    }
+    if (placement.floating) {
+      rect = { left: cardRect.left, right: cardRect.right, width: cardRect.width, height: cardRect.height,
+        top: anchor.getBoundingClientRect().top };
+    }
+    if (rect.height <= 0 || rect.width < minimumPerchWidth || rect.top < 38 || rect.top >= innerHeight ||
+        rect.right <= 0 || rect.left >= innerWidth) {
       park();
       return;
     }
-    const scale = Math.min(1, rect.width / 390, Math.max(0.65, rect.top / 84));
+    if (activePerch && activePerch !== perchAnchor) rig?.cancelPointerInteractions();
+    activePerch = perchAnchor;
+    const scale = perchScale(rect);
+    const height = Math.round(canvasHeight * scale);
+    const top = alignGround ? rect.top + groundInset * scale - height
+      : rect.top - canvasHeight * scale + (placement.floating ? -2 : 2);
     const quiet = state.reducedMotion || motion.matches;
     if (!perch.isConnected) document.body.append(perch);
     perch.hidden = false;
     perch.toggleAttribute('data-quiet', quiet);
-    const overlap = placement.floating ? -2 : 2;
-    Object.assign(perch.style, { left: `${Math.round(rect.left)}px`, top: `${Math.round(rect.top - 84 * scale + overlap)}px`,
+    Object.assign(perch.style, { left: `${Math.round(rect.left)}px`, top: `${Math.round(top)}px`,
       zIndex: placement.floating ? floatingLayer() : '',
-      width: `${Math.round(rect.width)}px`, height: `${Math.round(84 * scale)}px` });
+      width: `${Math.round(rect.width)}px`, height: `${height}px` });
     stage.style.width = `${rect.width / scale}px`;
     stage.style.transform = `scale(${scale})`;
 
@@ -114,15 +145,19 @@ export function createPets() {
       placement = nextPlacement;
       const nextComposer = nextPlacement?.composer;
       const nextCard = nextPlacement?.layout;
-      const nextAnchor = nextPlacement?.floating ?? nextCard;
-      if (composer !== nextComposer || card !== nextCard || anchor !== nextAnchor) {
+      const nextAnchor = nextPlacement?.floating ?? nextPlacement?.petAnchor ?? nextCard;
+      const nextRail = nextPlacement?.petRail;
+      if (composer !== nextComposer || card !== nextCard || anchor !== nextAnchor || rail !== nextRail) {
         rig?.cancelPointerInteractions();
         resize.disconnect();
         composer = nextComposer;
         card = nextCard;
         anchor = nextAnchor;
+        rail = nextRail;
+        activePerch = null;
         if (card) resize.observe(card);
         if (anchor && anchor !== card) resize.observe(anchor);
+        if (rail) resize.observe(rail);
       }
       setEditor(nextPlacement?.editor);
       if (!card || !state.enabled || state.roster === 'off') park();

@@ -32,7 +32,7 @@ const booleanSettings = {
 const enumSettings = {
   theme: {
     title: '主题配色',
-    description: '同步酒馆与聊天背景，“宿主原色”仅叠加波纹与光晕。',
+    description: '调整聊天背景与光效配色。“宿主原色”保留 ChatGPT 底色。',
     options: [['auto', '随系统'], ['host', '宿主原色'], ['obsidian', '深空黑曜'], ['warm', '暖炭玄岩'], ['crystal', '白昼冷晶'], ['alabaster', '暖白画册']],
   },
   ambientGlow: {

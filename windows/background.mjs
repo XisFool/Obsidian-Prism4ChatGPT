@@ -49,7 +49,7 @@ export function createBackground() {
   style.textContent = `
     [${surfaceMarker}] { isolation: isolate; }
     [${topMarker}] {
-      background-image: linear-gradient(var(${baseColor}) var(${topHeight}), transparent var(${topHeight}));
+      background-image: linear-gradient(var(${baseColor}) var(${topHeight}), transparent var(${topHeight})) !important;
       --app-shell-content-fade: linear-gradient(to bottom, var(${baseColor}), transparent);
     }
     [${footerMarker}], [${footerMarker}]::before, [${footerMarker}]::after,
@@ -73,7 +73,8 @@ export function createBackground() {
   const events = new AbortController();
   const { signal } = events;
   let surface, placement, state, canvas, field, waves, horizonCanvas, horizon, palette, paint, pointerState;
-  let topBand, threadFooter, transcript;
+  let topBands = new Map();
+  let threadFooter, transcript;
   let columns = 0, rows = 0, density = 0, frame = 0, lastFrame = 0, waveUntil = 0, lastInput = -Infinity, lastSkim = -Infinity;
   let force2d = false, horizon2d = false, quiet, sleepDirty = false, fixed = false, paletteKey = '';
   let composingInput, lastPointer;
@@ -90,19 +91,40 @@ export function createBackground() {
     const titlebars = workspace?.querySelectorAll('[data-app-shell-titlebar]:has([data-app-shell-main-titlebar])') ?? [];
     const titlebar = [...titlebars].find(node => node.nextElementSibling?.contains(surface));
     const content = titlebar?.nextElementSibling;
-    const height = content ? surfaceBox.top - content.getBoundingClientRect().top : 0;
-    const next = height > 0 && height <= 120 ? content : null;
-    if (topBand && topBand !== next) {
-      topBand.removeAttribute(topMarker);
-      topBand.style.removeProperty(baseColor);
-      topBand.style.removeProperty(topHeight);
+    const next = new Map();
+    function add(node, box) {
+      const height = surfaceBox.top - box.top;
+      if (height > 0 && height <= 120) next.set(node, height);
     }
-    topBand = next;
-    if (topBand) {
-      topBand.setAttribute(topMarker, '');
-      topBand.style.setProperty(baseColor, base);
-      topBand.style.setProperty(topHeight, `${height}px`);
+    if (content) {
+      const contentBox = content.getBoundingClientRect();
+      add(content, contentBox);
+      const main = surface.closest('[data-codex-history-swipe-page][data-app-shell-main-surface]');
+      if (next.has(content) && main && main !== surface && content.contains(main)) {
+        // The Codex main surface can paint over the content gradient. Its
+        // separate backing also fills the strip above the main surface.
+        add(main, main.getBoundingClientRect());
+        const backings = workspace.querySelectorAll(':scope > [data-app-shell-surface-backing]');
+        if (backings.length === 1) {
+          const box = backings[0].getBoundingClientRect();
+          if (Math.abs(box.left - contentBox.left) <= 1 && Math.abs(box.right - contentBox.right) <= 1) {
+            add(backings[0], box);
+          }
+        }
+      }
     }
+    for (const node of topBands.keys()) {
+      if (next.has(node)) continue;
+      node.removeAttribute(topMarker);
+      node.style.removeProperty(baseColor);
+      node.style.removeProperty(topHeight);
+    }
+    for (const [node, height] of next) {
+      node.setAttribute(topMarker, '');
+      node.style.setProperty(baseColor, base);
+      node.style.setProperty(topHeight, `${height}px`);
+    }
+    topBands = next;
   }
 
   function positionTranscriptFade() {

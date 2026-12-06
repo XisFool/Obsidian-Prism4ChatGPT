@@ -3,12 +3,15 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { test } from 'node:test';
+import settings from '../shared/settings.cjs';
 
 const { PRISM_CHROME, PRISM_RENDERER_BUNDLE, PRISM_TEST_TMP, PRISM_RENDERER_EVIDENCE } = process.env;
+const { PRISM_WINDOWS_PLUGIN, PRISM_LEGACY_TAVERN } = process.env;
 const fixture = `<!doctype html><html class="dark"><meta charset="utf-8"><style>
   html,body { margin:0; height:100%; color:#ebf0f6; background:#191c24; font:16px system-ui }
   #shell { display:grid; grid-template-columns:190px minmax(0,1fr); grid-template-rows:minmax(0,1fr); height:100% }
@@ -21,7 +24,8 @@ const fixture = `<!doctype html><html class="dark"><meta charset="utf-8"><style>
     width:620px; border-radius:18px; margin-bottom:75px; border:1px solid #616577 }
   .ProseMirror { min-height:25px; outline-offset:5px }
 </style><div id="shell"><aside>示例工作区</aside><main><div id="content"><h1>今天一起做什么？</h1></div>
-<div data-composer-placement="center" id="composer"><section class="ComposerLayoutBody_fixture">
+<div data-codex-composer-root data-composer-placement="center" id="composer"><section
+ class="ComposerLayoutBody_fixture" data-composer-body data-composer-layout data-composer-surface-variant="standard">
 <div class="ProseMirror" contenteditable="true" role="textbox" aria-label="测试输入"></div>
 <button type="button">发送</button></section></div></main></div></html>`;
 
@@ -35,21 +39,14 @@ async function eventually(task, limit = 6000) {
   assert.fail('Timed out waiting for the isolated renderer.');
 }
 
-test('isolated renderer paints behind native content and cleans up on each mount', { timeout: 35000 }, async t => {
-  assert.ok(PRISM_CHROME && PRISM_RENDERER_BUNDLE && PRISM_TEST_TMP,
-    'Set PRISM_CHROME, PRISM_RENDERER_BUNDLE, and PRISM_TEST_TMP for the isolated test.');
-  const root = await mkdtemp(join(PRISM_TEST_TMP, 'prism-windows-ui-'));
-  const html = join(root, 'fixture.html');
+async function openRenderer(t, root, url) {
   const profile = join(root, 'chrome');
-  const url = pathToFileURL(html).href;
-  await writeFile(html, fixture);
   const child = spawn(PRISM_CHROME, ['--headless=new', '--disable-background-networking', '--no-first-run',
     '--disable-extensions', '--window-size=1160,820', '--remote-debugging-port=0', `--user-data-dir=${profile}`, url],
   { stdio: 'ignore', windowsHide: true });
   const closed = once(child, 'exit');
-  let socket, heartbeat;
+  let socket;
   t.after(async () => {
-    clearInterval(heartbeat);
     socket?.close();
     if (child.exitCode === null) child.kill();
     await Promise.race([closed, wait(2000)]);
@@ -98,6 +95,17 @@ test('isolated renderer paints behind native content and cleans up on each mount
     assert.ok(!reply.exceptionDetails, reply.exceptionDetails?.exception?.description);
     return reply.result.value;
   }
+  await send('Runtime.enable');
+  return { send, evaluate };
+}
+
+test('isolated renderer paints behind native content and cleans up on each mount', { timeout: 35000 }, async t => {
+  assert.ok(PRISM_CHROME && PRISM_RENDERER_BUNDLE && PRISM_TEST_TMP,
+    'Set PRISM_CHROME, PRISM_RENDERER_BUNDLE, and PRISM_TEST_TMP for the isolated test.');
+  const root = await mkdtemp(join(PRISM_TEST_TMP, 'prism-windows-ui-'));
+  const html = join(root, 'fixture.html');
+  await writeFile(html, fixture);
+  const { send, evaluate } = await openRenderer(t, root, pathToFileURL(html).href);
   async function screenshot(name, clip) {
     const reply = await send('Page.captureScreenshot', { format: 'png', ...(clip && { clip }) });
     const image = Buffer.from(reply.data, 'base64');
@@ -108,7 +116,6 @@ test('isolated renderer paints behind native content and cleans up on each mount
     return send('Input.dispatchMouseEvent', { x, y, type, buttons, button: 'left', clickCount: 1 });
   }
 
-  await send('Runtime.enable');
   await eventually(() => evaluate('!!document.querySelector("main")'));
   const bundle = await readFile(PRISM_RENDERER_BUNDLE, 'utf8');
   const counts = `Array.from(['[data-prism-windows-ripples]', '[data-prism-native-pets]', '[data-prism-windows-background]'], s => document.querySelectorAll(s).length)`;
@@ -116,12 +123,48 @@ test('isolated renderer paints behind native content and cleans up on each mount
   const original = await evaluate(card);
   await screenshot('fixture-before');
   await evaluate(`${bundle}\nPrismWindowsBundle.mount(); PrismWindowsBundle.mount(); true;`);
-  heartbeat = setInterval(() => {
+  const heartbeat = setInterval(() => {
     void evaluate('globalThis.__prismChatGptWindows?.refresh(null)').catch(() => {});
   }, 750);
+  t.after(() => clearInterval(heartbeat));
   await eventually(() => evaluate(`${counts}.every(count => count === 1)`));
   assert.deepEqual(await evaluate(card), original);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-prism-windows-ripples]')).pointerEvents`), 'none');
+  function meetsPetGround(selector) {
+    const perch = document.querySelector('[data-prism-native-pets]');
+    const stage = perch.shadowRoot.querySelector('.stage').getBoundingClientRect();
+    const target = document.querySelector(selector).getBoundingClientRect();
+    return Math.abs(stage.bottom - 3 * stage.height / 84 - target.top) <= 0.5 &&
+      Math.abs(perch.getBoundingClientRect().width - target.width) <= 0.5;
+  }
+  const meetsGround = selector => evaluate(`(${meetsPetGround})(${JSON.stringify(selector)})`);
+  assert.equal(await meetsGround('[data-composer-body]'), true);
+  function showComposerRail() {
+    const card = document.querySelector('[data-composer-body]').getBoundingClientRect();
+    const rail = document.createElement('div');
+    rail.dataset.composerRail = '';
+    rail.dataset.composerRailPlacement = 'above';
+    rail.id = 'composer-rail';
+    rail.innerHTML = '<button type="button">选择项目</button>';
+    Object.assign(rail.style, {
+      position: 'fixed', left: card.left + 13 + 'px', top: card.top - 40 + 'px',
+      width: card.width - 26 + 'px', height: '44px', display: 'grid', placeItems: 'center',
+    });
+    document.querySelector('#composer').prepend(rail);
+    return true;
+  }
+  await evaluate(`(${showComposerRail})()`);
+  await eventually(() => meetsGround('#composer-rail'));
+  await evaluate(`document.querySelector('#composer-rail').style.width = '288px'; true`);
+  await eventually(() => meetsGround('#composer-rail'));
+  assert.equal(await evaluate(`(() => {
+    const button = document.querySelector('#composer-rail button');
+    const b = button.getBoundingClientRect();
+    return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === button;
+  })()`), true);
+  await evaluate(`document.querySelector('#composer-rail').dataset.composerRailPlacement = 'below'; true`);
+  await eventually(() => meetsGround('[data-composer-body]'));
+  await evaluate(`document.querySelector('#composer-rail').remove(); true`);
   await screenshot('fixture-dark-idle');
   const area = { x: 260, y: 220, width: 470, height: 280, scale: 1 };
   const resting = await screenshot(null, area);
@@ -278,6 +321,7 @@ test('isolated renderer paints behind native content and cleans up on each mount
   const lightGlow = await evaluate(`${glow}.style.backgroundImage`);
   await paintBackground({ rippleStrength: 'full', rippleTrigger: 'click', darkGlowRange: 'wide' });
   assert.equal(await evaluate(`${glow}.style.backgroundImage`), lightGlow);
+  await paintBackground({ ambientGlow: 0, rippleStrength: 'full', rippleTrigger: 'click' });
   const noType = await screenshot(null, typingArea);
   await send('Input.insertText', { text: 'a' });
   await wait(120);
@@ -351,7 +395,9 @@ test('isolated renderer paints behind native content and cleans up on each mount
       [data-app-shell-workspace] { position:fixed; inset:0 0 0 190px; background:white }
       [data-app-shell-titlebar] { position:absolute; inset:0 0 auto; height:52px }
       #thread-page { position:absolute; inset:0 }
-      .thread-scroll-container { height:calc(100% - 52px); margin-top:52px; overflow:auto }
+      [data-app-shell-surface-backing] { position:absolute; inset:0; background:white }
+      [data-app-shell-main-surface] { position:absolute; inset:8px 0 0; background:white }
+      .thread-scroll-container { height:calc(100% - 44px); margin-top:44px; overflow:auto }
       #transcript { min-height:1500px }
       #footer-paint { position:absolute; inset:auto 0 0; height:112px }
       #footer-paint::before, #footer-paint::after { content:""; position:absolute; inset:auto 0 0; height:58px }
@@ -365,15 +411,16 @@ test('isolated renderer paints behind native content and cleans up on each mount
       webview { display:block; width:100%; height:100% }
     </style>
     <div data-app-shell-workspace>
+      <div data-app-shell-surface-backing></div>
       <header data-app-shell-titlebar><div data-app-shell-main-titlebar>聊天标题</div></header>
-      <div id="thread-page"><section class="thread-scroll-container">
+      <div id="thread-page"><div data-codex-history-swipe-page data-app-shell-main-surface><section class="thread-scroll-container">
         <div id="transcript"><div data-thread-user-message-navigation-content>测试会话</div></div>
         <div id="footer-paint"><div data-thread-scroll-footer><div data-thread-composer-backdrop>
           <div data-composer-placement="thread"><div class="ComposerLayoutBody_fixture">
             <div class="ProseMirror" contenteditable="true"></div>
           </div></div>
         </div></div></div>
-      </section></div>
+      </section></div></div>
     </div>`;
     return true;
   }
@@ -383,6 +430,11 @@ test('isolated renderer paints behind native content and cleans up on each mount
   })});`);
   await eventually(() => evaluate(`document.querySelector('[data-prism-windows-thread-footer]')?.id === 'footer-paint'`));
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#thread-page')).backgroundImage.includes('rgb(244, 247, 251)')`), true);
+  assert.deepEqual(await evaluate(`Array.from(
+    document.querySelectorAll('[data-prism-windows-top-band]'),
+    e => e.style.getPropertyValue('--prism-windows-top-height'),
+  )`), ['52px', '52px', '44px']);
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-app-shell-main-surface]')).backgroundImage.includes('rgb(244, 247, 251)')`), true);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::before').backgroundImage`), 'none');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::after').backgroundColor`), 'rgba(0, 0, 0, 0)');
   assert.equal(await evaluate(`getComputedStyle(${layer}.firstElementChild).opacity`), '0.35');
@@ -392,6 +444,7 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await eventually(() => evaluate(`${fade} !== ${JSON.stringify(beforeScroll)}`));
   await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({ ...state, theme: 'host' })});`);
   await eventually(() => evaluate(`!document.querySelector('[data-prism-windows-top-band],[data-prism-windows-thread-footer],[data-prism-windows-transcript]')`));
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-app-shell-main-surface]')).backgroundImage`), 'none');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::after').backgroundColor`), 'rgb(255, 255, 255)');
 
   function openFloatingChat() {
@@ -421,3 +474,152 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await evaluate(`PrismWindowsBundle.mount().dispose(); true;`);
   assert.deepEqual(await evaluate(counts), [0, 0, 0]);
 });
+
+function runTavernHost(initial, edition) {
+  const frame = document.querySelector('iframe');
+  const key = 'prism-fixture-' + edition;
+  let state = JSON.parse(sessionStorage.getItem(key)) ?? initial;
+  let pendingSave, holdNextSave, failNextSave;
+  const post = message => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...message }, location.origin);
+  window.fixture = {
+    theme: () => state.theme,
+    changeHostTheme: theme => post({ method: 'ui/notifications/host-context-changed', params: { theme } }),
+    holdSave: () => { holdNextSave = true; },
+    saveIsHeld: () => Boolean(pendingSave),
+    releaseSave: () => {
+      const save = pendingSave;
+      pendingSave = null;
+      save();
+    },
+    failSave: () => { failNextSave = true; },
+  };
+  const snapshot = () => ({ content: [], structuredContent: { state } });
+  window.addEventListener('message', ({ source, data: request }) => {
+    if (source !== frame.contentWindow || request?.id == null) return;
+    const reply = result => post({ id: request.id, result });
+    switch (request.method) {
+      case 'ui/initialize':
+        reply({
+          protocolVersion: request.params.protocolVersion,
+          hostInfo: { name: 'Tavern fixture', version: '1' },
+          hostCapabilities: { serverTools: {} },
+          hostContext: { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] },
+        });
+        break;
+      case 'tools/call': {
+        if (request.params.name !== 'save_prism_preferences') {
+          reply(snapshot());
+          break;
+        }
+        if (failNextSave) {
+          failNextSave = false;
+          reply({ content: [], isError: true });
+          break;
+        }
+        const save = () => {
+          state = { ...state, ...request.params.arguments };
+          sessionStorage.setItem(key, JSON.stringify(state));
+          reply(snapshot());
+        };
+        if (holdNextSave) {
+          holdNextSave = false;
+          pendingSave = save;
+        } else save();
+        break;
+      }
+      default:
+        reply({});
+    }
+  });
+  frame.src = '/tavern?edition=' + edition;
+}
+
+test('packaged Windows Tavern follows the host scheme while saving independent chat palettes',
+  { timeout: 25000, skip: !PRISM_WINDOWS_PLUGIN }, async t => {
+    assert.ok(PRISM_CHROME && PRISM_TEST_TMP && PRISM_LEGACY_TAVERN,
+      'Set PRISM_CHROME, PRISM_TEST_TMP, and PRISM_LEGACY_TAVERN for the Tavern test.');
+    const [windowsHtml, legacyHtml] = await Promise.all([
+      readFile(join(PRISM_WINDOWS_PLUGIN, 'dist', 'tavern.html'), 'utf8'),
+      readFile(PRISM_LEGACY_TAVERN, 'utf8'),
+    ]);
+    const server = createServer((request, response) => {
+      const url = new URL(request.url, 'http://localhost');
+      const windows = url.searchParams.get('edition') === 'windows';
+      const edition = windows ? 'windows' : 'legacy';
+      response.setHeader('Content-Type', 'text/html; charset=utf-8');
+      response.end(url.pathname === '/tavern' ? windows ? windowsHtml : legacyHtml :
+        `<!doctype html><style>body{margin:0}iframe{border:0;width:420px;height:480px}</style>
+          <iframe></iframe><script>(${runTavernHost})(${JSON.stringify(windows ? settings.windowsDefaults : settings.defaults)},'${edition}')</script>`);
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.close();
+      server.closeAllConnections();
+    });
+    const url = 'http://127.0.0.1:' + server.address().port;
+    const windowsPage = url + '/?edition=windows';
+    const root = await mkdtemp(join(PRISM_TEST_TMP, 'prism-tavern-ui-'));
+    const { send, evaluate } = await openRenderer(t, root, windowsPage);
+    const inTavern = fn => evaluate(`(${fn})(document.querySelector('iframe')?.contentDocument)`);
+    const media = value => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+    const isTheme = theme => evaluate(`document.querySelector('iframe')?.contentDocument?.documentElement.dataset.theme === '${theme}'`);
+    const choose = theme => evaluate(`
+      document.querySelector('iframe').contentDocument.querySelector('input[name="theme"][value="${theme}"]').click();
+      true;
+    `);
+    await media('dark');
+    await eventually(() => inTavern(d => d?.querySelector('input[name=theme]:enabled')?.checked));
+    await eventually(() => isTheme('obsidian'));
+    await evaluate(`fixture.changeHostTheme('light'); true;`);
+    await eventually(() => isTheme('crystal'));
+    await inTavern(d => { d.querySelector('#tab-settings').click(); return true; });
+    const appearance = () => inTavern(d => {
+      const style = d.defaultView.getComputedStyle.bind(d.defaultView);
+      return {
+        base: style(d.documentElement).backgroundColor,
+        aura: style(d.body, '::before').backgroundImage,
+        radii: ['.settings-card', '.scene-preset-btn', '.setting-segments', '.setting-segments span', '.view-tabs', '.view-tabs [role=tab]']
+          .map(selector => style(d.querySelector(selector)).borderRadius),
+        stageRadii: ['[data-ag-stage-frame]', '[data-ag-stage-slot]'].map(selector => style(d.querySelector(selector)).borderRadius),
+        dimmed: d.querySelector('[data-dark-aura-row]').hasAttribute('data-disabled'),
+      };
+    });
+    const initial = await appearance();
+    assert.deepEqual(initial.radii, ['14px', '12px', '10px', '7px', '10px', '7px']);
+    assert.deepEqual(initial.stageRadii, ['12px', '10px']);
+    assert.equal(initial.dimmed, true);
+    for (const theme of ['obsidian', 'warm', 'crystal', 'alabaster', 'host', 'auto']) {
+      await choose(theme);
+      await eventually(() => evaluate(`fixture.theme() === '${theme}'`));
+      assert.equal(await inTavern(d => d.querySelector('input[name=theme]:checked').value), theme);
+      assert.deepEqual(await appearance(), initial);
+    }
+    await evaluate(`fixture.changeHostTheme('dark'); fixture.holdSave(); true;`);
+    await eventually(() => isTheme('obsidian'));
+    assert.equal((await appearance()).dimmed, false);
+    await choose('warm');
+    await eventually(() => evaluate('fixture.saveIsHeld()'));
+    await choose('obsidian');
+    await choose('alabaster');
+    await evaluate('fixture.releaseSave(); true;');
+    await eventually(() => evaluate(`fixture.theme() === 'alabaster'`));
+    await evaluate('fixture.failSave(); true;');
+    await choose('warm');
+    await eventually(() => inTavern(d => d.querySelector('input[name=theme]:checked').value === 'alabaster'));
+    assert.equal(await isTheme('obsidian'), true);
+
+    await send('Page.navigate', { url: windowsPage });
+    await eventually(() => inTavern(d => d?.querySelector('input[name=theme]:checked:enabled')?.value === 'alabaster'));
+    assert.equal(await isTheme('obsidian'), true);
+    await send('Page.navigate', { url: url + '/?edition=legacy' });
+    await eventually(() => inTavern(d => d?.querySelector('#theme:enabled')?.value === 'auto'));
+    await inTavern(d => {
+      const theme = d.querySelector('#theme');
+      theme.value = 'warm';
+      theme.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+      return true;
+    });
+    await eventually(() => evaluate(`fixture.theme() === 'warm'`));
+    assert.equal(await isTheme('warm'), true);
+  });
