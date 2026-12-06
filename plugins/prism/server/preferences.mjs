@@ -12,7 +12,9 @@ export function preferenceStore(directory, legacyDirectory) {
 
   async function readFileState(path, validator) {
     try {
-      return { state: validator(JSON.parse(await readFile(path, 'utf8'))) };
+      const raw = JSON.parse(await readFile(path, 'utf8'));
+      const state = validator(raw);
+      return { state, migrated: Boolean(state?.focusDefaultsRevision && state.focusDefaultsRevision !== raw.focusDefaultsRevision) };
     } catch (error) {
       if (error.code === 'ENOENT') return null;
       if (error instanceof SyntaxError) return { state: null };
@@ -22,7 +24,7 @@ export function preferenceStore(directory, legacyDirectory) {
 
   async function load() {
     const record = await readFileState(filename, validate);
-    return record && { state: record.state ?? initial, repaired: !record.state };
+    return record && { state: record.state ?? initial, repaired: !record.state, migrated: record.migrated };
   }
 
   async function withLock(operation) {
@@ -72,13 +74,13 @@ export function preferenceStore(directory, legacyDirectory) {
 
   async function read() {
     const current = await load();
-    if (current || !legacyDirectory) return current ?? { state: initial, repaired: false };
+    if (current && !current.migrated) return { state: current.state, repaired: current.repaired };
+    if (!legacyDirectory) return { state: initial, repaired: false };
     return withLock(async () => {
       const existing = await load();
-      if (existing) return existing;
-      const state = await migrate();
-      await write(state);
-      return { state, repaired: false };
+      const state = existing?.state ?? await migrate();
+      if (!existing || existing.migrated) await write(state);
+      return { state, repaired: existing?.repaired ?? false };
     });
   }
 

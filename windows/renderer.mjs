@@ -4,6 +4,7 @@ import { windowsDefaults, validateWindowsSnapshot } from '../shared/settings.cjs
 
 const instanceKey = '__prismChatGptWindows';
 const tavernView = 'webview[title="打开酒馆"]';
+const floatingSurface = '[data-floating-chat-surface][data-floating-chat-dock-position]';
 
 function visible(node) {
   if (!node?.isConnected || node.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
@@ -13,22 +14,29 @@ function visible(node) {
     rect.left < innerWidth && rect.top < innerHeight && style.visibility === 'visible';
 }
 
-function findComposer() {
-  const composers = [...document.querySelectorAll('[data-composer-placement]')].filter(visible);
+function findComposer(root = document) {
+  const selector = root === document ? '[data-composer-placement]' : '[data-composer-placement], [data-chatgpt-composer]';
+  const composers = [...root.querySelectorAll(selector)].filter(node => {
+    const enclosingComposer = node.parentElement.closest(selector);
+    return visible(node) && (root !== document || !node.closest(floatingSurface)) &&
+      (!enclosingComposer || !root.contains(enclosingComposer));
+  });
   if (composers.length !== 1) return null;
   const composer = composers[0];
   const editors = [...composer.querySelectorAll('.ProseMirror[contenteditable="true"]')].filter(visible);
   if (editors.length !== 1) return null;
   const editor = editors[0];
-  const layout = editor.closest('[class*="ComposerLayoutBody"]');
+  const layout = editor.closest('[data-composer-body], [class*="ComposerLayoutBody"]');
   if (!layout || !composer.contains(layout) || !visible(layout)) return null;
-  return { composer, editor, layout, activeId: `${location.pathname}${location.search}${location.hash}` };
+  const float = composer.closest(floatingSurface);
+  return { composer, editor, layout, floating: float, activeId: `${location.pathname}${location.search}${location.hash}` };
 }
 
 function findSurface(placement) {
   const login = document.querySelector('[data-desktop-login-surface]');
   if (visible(login)) return login;
-  const anchor = placement?.composer ?? [...document.querySelectorAll('[data-composer-placement], [data-conversation-content]')].find(visible);
+  const anchor = placement?.composer ?? [...document.querySelectorAll('[data-composer-placement], [data-conversation-content]')]
+    .find(node => visible(node) && !node.closest(floatingSurface));
   if (!anchor) return null;
   for (let parent = anchor.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
     const rect = parent.getBoundingClientRect();
@@ -63,8 +71,10 @@ export function mount() {
   function reconcile() {
     frame = 0;
     if (disposed || document.hidden) return;
+    const floats = [...document.querySelectorAll(floatingSurface)].filter(visible);
+    const floatingPlacement = floats.length === 1 ? findComposer(floats[0]) : null;
     const placement = findComposer();
-    pets.update({ ...preferences, enabled: preferences.desktopPets }, placement);
+    pets.update({ ...preferences, enabled: preferences.desktopPets }, floatingPlacement ?? placement);
     const views = [...document.querySelectorAll(tavernView)];
     if (views.length !== taverns.length || views.some((view, index) => view !== taverns[index])) {
       tavernResize.disconnect();

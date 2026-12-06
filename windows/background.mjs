@@ -1,10 +1,23 @@
 import ripple from '../vendor/prism/ripple-core.js';
 
 const surfaceMarker = 'data-prism-windows-background';
-const blockedClick = 'button, a, input, select, textarea, label, [contenteditable], [role="button"], [role="menuitem"], [data-prism-native-pets]';
+const topMarker = 'data-prism-windows-top-band';
+const footerMarker = 'data-prism-windows-thread-footer';
+const transcriptMarker = 'data-prism-windows-transcript';
+const baseColor = '--prism-windows-base';
+const topHeight = '--prism-windows-top-height';
+const fadeStart = '--prism-windows-fade-start';
+const blockedClick = 'button, a, input, select, textarea, label, [contenteditable], aside, summary, code, li, [role="button"], [role="menuitem"], [role="dialog"], [role="menu"], [role="listbox"], [role="tab"], [role="switch"], [data-prism-native-pets]';
 const { cellWidth, cellHeight } = ripple.RIPPLE;
 const darkGlowScales = { narrow: 0.72, standard: 1, wide: 1.28 };
-const waveStrengths = { subtle: 0.55, medium: 1, full: 1.55 };
+const darkHorizonReaches = { narrow: 0.52, standard: 0.78, wide: 1.0 };
+const targetFpsGaps = { '60': 15.2, '120': 7.5, '180': 4.8, native: 0 };
+const strengthParams = {
+  off: { alphaScale: 0.6, nebulaLiftScale: 0.4, auraLiftScale: 0.45, prismStrength: 0.62, radiusScale: 0.874, amplitudeScale: 0.55, duration: 0.28, loadWeight: 0.72, auraRadius: 196, skimmerGapMs: 32, skimmerMinSpeed: 340 },
+  subtle: { alphaScale: 0.6, nebulaLiftScale: 0.4, auraLiftScale: 0.45, prismStrength: 0.62, radiusScale: 0.874, amplitudeScale: 0.55, duration: 0.28, loadWeight: 0.72, auraRadius: 196, skimmerGapMs: 32, skimmerMinSpeed: 340 },
+  medium: { alphaScale: 0.85, nebulaLiftScale: 0.75, auraLiftScale: 0.75, prismStrength: 0.85, radiusScale: 0.95, amplitudeScale: 0.82, duration: 0.34, loadWeight: 0.88, auraRadius: 215, skimmerGapMs: 22, skimmerMinSpeed: 270 },
+  full: { alphaScale: 1, nebulaLiftScale: 1, auraLiftScale: 1, prismStrength: 1, radiusScale: 1, amplitudeScale: 1, duration: 0.4, loadWeight: 1, auraRadius: 230, skimmerGapMs: 16, skimmerMinSpeed: 220 },
+};
 
 // Match the Prism4DSH conversation colors for the native scheme. The other
 // scheme keeps the preset's tint while matching the host's text polarity.
@@ -33,7 +46,20 @@ const themes = {
 
 export function createBackground() {
   const style = document.createElement('style');
-  style.textContent = `[${surfaceMarker}] { isolation: isolate; }`;
+  style.textContent = `
+    [${surfaceMarker}] { isolation: isolate; }
+    [${topMarker}] {
+      background-image: linear-gradient(var(${baseColor}) var(${topHeight}), transparent var(${topHeight}));
+      --app-shell-content-fade: linear-gradient(to bottom, var(${baseColor}), transparent);
+    }
+    [${footerMarker}], [${footerMarker}]::before, [${footerMarker}]::after,
+    [${footerMarker}] > [aria-hidden="true"].absolute.pointer-events-none:is(.bg-surface, .from-surface) {
+      background: transparent !important;
+    }
+    [${transcriptMarker}] {
+      mask-image: linear-gradient(to bottom, black var(${fadeStart}), transparent calc(var(${fadeStart}) + 28px));
+    }
+  `;
   const layer = document.createElement('div');
   layer.dataset.prismWindowsRipples = '';
   layer.setAttribute('aria-hidden', 'true');
@@ -46,10 +72,11 @@ export function createBackground() {
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   const events = new AbortController();
   const { signal } = events;
-  let surface, placement, state, canvas, field, waves, palette, paint;
-  let columns = 0, rows = 0, density = 0, frame = 0, lastFrame = 0, waveUntil = 0, lastInput = -Infinity;
-  let force2d = false, quiet, sleepDirty = false, fixed = false;
-  let composingInput;
+  let surface, placement, state, canvas, field, waves, horizonCanvas, horizon, palette, paint, pointerState;
+  let topBand, threadFooter, transcript;
+  let columns = 0, rows = 0, density = 0, frame = 0, lastFrame = 0, waveUntil = 0, lastInput = -Infinity, lastSkim = -Infinity;
+  let force2d = false, horizon2d = false, quiet, sleepDirty = false, fixed = false, paletteKey = '';
+  let composingInput, lastPointer;
 
   function isDark() {
     const root = document.documentElement;
@@ -58,9 +85,55 @@ export function createBackground() {
     return scheme.matches;
   }
 
+  function updateTopBand(base, surfaceBox) {
+    const workspace = base && surface.closest('[data-app-shell-workspace]');
+    const titlebars = workspace?.querySelectorAll('[data-app-shell-titlebar]:has([data-app-shell-main-titlebar])') ?? [];
+    const titlebar = [...titlebars].find(node => node.nextElementSibling?.contains(surface));
+    const content = titlebar?.nextElementSibling;
+    const height = content ? surfaceBox.top - content.getBoundingClientRect().top : 0;
+    const next = height > 0 && height <= 120 ? content : null;
+    if (topBand && topBand !== next) {
+      topBand.removeAttribute(topMarker);
+      topBand.style.removeProperty(baseColor);
+      topBand.style.removeProperty(topHeight);
+    }
+    topBand = next;
+    if (topBand) {
+      topBand.setAttribute(topMarker, '');
+      topBand.style.setProperty(baseColor, base);
+      topBand.style.setProperty(topHeight, `${height}px`);
+    }
+  }
+
+  function positionTranscriptFade() {
+    if (!transcript?.isConnected || !threadFooter?.isConnected) return;
+    const offset = threadFooter.getBoundingClientRect().top - transcript.getBoundingClientRect().top;
+    transcript.style.setProperty(fadeStart, `${Math.max(0, Math.round(offset))}px`);
+  }
+
+  function updateThread(enabled) {
+    const contents = enabled && surface.matches('.thread-scroll-container') ? [...surface.children] : [];
+    const footer = placement?.composer.closest('[data-thread-scroll-footer]');
+    const column = contents.find(node => node.querySelector('[data-thread-user-message-navigation-content]'));
+    const backdrop = column && footer?.querySelector('[data-thread-composer-backdrop]') &&
+      contents.find(node => node.contains(footer) && node !== column);
+    if (threadFooter && threadFooter !== backdrop) threadFooter.removeAttribute(footerMarker);
+    if (transcript && (!backdrop || transcript !== column)) {
+      transcript.removeAttribute(transcriptMarker);
+      transcript.style.removeProperty(fadeStart);
+    }
+    threadFooter = backdrop || null;
+    transcript = backdrop ? column : null;
+    if (transcript) {
+      positionTranscriptFade();
+      threadFooter.setAttribute(footerMarker, '');
+      transcript.setAttribute(transcriptMarker, '');
+    }
+  }
+
   function disposeField() {
     cancelAnimationFrame(frame);
-    frame = lastFrame = 0;
+    frame = lastFrame = waveUntil = 0;
     field?.dispose();
     canvas?.remove();
     canvas = field = waves = null;
@@ -69,6 +142,7 @@ export function createBackground() {
   function newField() {
     disposeField();
     canvas = document.createElement('canvas');
+    canvas.dataset.prismGlyphField = '';
     canvas.width = Math.max(1, Math.round(columns * cellWidth * density));
     canvas.height = Math.max(1, Math.round(rows * cellHeight * density));
     Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
@@ -78,6 +152,44 @@ export function createBackground() {
       prefer2D: force2d,
       onContextLost: () => { force2d = true; sleepDirty = true; refresh(); },
     });
+  }
+
+  function disposeHorizon() {
+    horizon?.dispose();
+    horizonCanvas?.remove();
+    horizon = horizonCanvas = null;
+  }
+
+  function newHorizon() {
+    horizonCanvas = document.createElement('canvas');
+    horizonCanvas.dataset.prismHorizon = '';
+    Object.assign(horizonCanvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
+    glow.append(horizonCanvas);
+    horizon = ripple.mountBrandHorizonGlow(horizonCanvas, {
+      prefer2D: horizon2d,
+      onContextLost: () => {
+        horizon2d = true;
+        disposeHorizon();
+        refresh();
+      },
+    });
+  }
+
+  function horizonOptions(now, dark, still) {
+    const baseSpectrum = state.accentTone === 'follow'
+      ? (dark && state.darkAuraStyle === 'neon' ? 'neon' : palette.spectrum)
+      : state.accentTone;
+    const reach = dark ? (darkHorizonReaches[state.darkGlowRange] ?? 0.78) : 0.65;
+    const strength = state.ambientGlow / 100;
+    return {
+      dark: dark && state.darkAuraStyle === 'neon' && state.accentTone === 'follow' ? 2 : dark,
+      strength: quiet ? Math.min(0.65, strength) : strength,
+      ambientIntensity: strength,
+      reach,
+      spectrum: baseSpectrum,
+      still,
+      time: now,
+    };
   }
 
   function refresh() {
@@ -91,68 +203,148 @@ export function createBackground() {
     const nextColumns = Math.ceil(box.width / cellWidth);
     const nextRows = Math.ceil(box.height / cellHeight);
     const nextDensity = Math.max(0.75, Math.min(devicePixelRatio, 1.5, 1700 / box.width, 1050 / box.height));
-    const nextQuiet = state.reducedMotion || reduced.matches || state.rippleStrength === 'off';
+    const nextQuiet = state.reducedMotion || (!state.ignoreReducedMotion && reduced.matches) || state.rippleStrength === 'off';
     const dark = isDark();
-    const theme = themes[state.theme === 'auto' ? (dark ? 'obsidian' : 'crystal') : state.theme];
+    const resolvedTheme = state.theme === 'auto' || state.theme === 'host'
+      ? (dark ? 'obsidian' : 'crystal')
+      : state.theme;
+    const theme = themes[resolvedTheme];
     const nextPaint = dark ? theme.dark : theme.light;
+    const themed = state.theme !== 'host';
+    updateTopBand(themed ? nextPaint.base : null, box);
+    updateThread(themed);
     const card = placement?.layout.getBoundingClientRect();
     const x = Math.round(card ? card.left + card.width / 2 - box.left : box.width / 2);
     const height = Math.round(Math.min(box.height * 0.32, Math.max(140, card ? box.bottom - card.top + 65 : 190)));
     const range = dark ? darkGlowScales[state.darkGlowRange] : 1;
-    const [horizon, edge] = nextPaint.glow;
+    const [horizonColor, edge] = nextPaint.glow;
     glow.style.opacity = state.ambientGlow / 100;
-    glow.style.background = `radial-gradient(ellipse ${27 * range}% ${height}px at ${x}px 106%, ${edge}, transparent), radial-gradient(ellipse ${61 * range}% ${height}px at ${x}px 102%, ${horizon}, transparent)`;
+    glow.style.background = `radial-gradient(ellipse ${27 * range}% ${height}px at ${x}px 106%, ${edge}, transparent), radial-gradient(ellipse ${61 * range}% ${height}px at ${x}px 102%, ${horizonColor}, transparent)`;
 
     const geometryChanged = columns !== nextColumns || rows !== nextRows || density !== nextDensity;
-    const appearanceChanged = quiet !== nextQuiet || paint !== nextPaint;
+    const paintChanged = paint !== nextPaint || (state.theme === 'host') !== (paletteKey.startsWith('host:'));
+    const appearanceChanged = quiet !== nextQuiet || paintChanged;
+    const spectrum = state.accentTone === 'follow' ? theme.spectrum : state.accentTone;
+    const params = strengthParams[state.rippleStrength] ?? strengthParams.medium;
+    const nextPaletteKey = [
+      state.theme === 'host' ? 'host' : 'themed',
+      dark,
+      nextPaint.base,
+      spectrum,
+      state.ambientGlow,
+      state.rippleStrength,
+      state.darkAuraStyle,
+      state.darkGlowRange,
+    ].join(':');
     columns = nextColumns;
     rows = nextRows;
     density = nextDensity;
     quiet = nextQuiet;
-    if (paint !== nextPaint) {
+    if (quiet || !state.pointerAura || state.rippleTrigger === 'typing') clearPointer();
+    if (paintChanged || nextPaletteKey !== paletteKey) {
       paint = nextPaint;
-      layer.style.backgroundColor = paint.base;
-      palette = { dark, ink: paint.ink, wave: paint.wave, spectrum: theme.spectrum, conv: true,
-        alphaScale: dark ? 0.6 : 0.85, nebulaLiftScale: dark ? 0.4 : 0.75, prismStrength: dark ? 0.62 : 0.85 };
+      paletteKey = nextPaletteKey;
+      layer.style.backgroundColor = state.theme === 'host' ? 'transparent' : paint.base;
+      const spectrumCode = ripple.resolveHorizonSpectrumCode(spectrum);
+      const wave = state.accentTone === 'follow'
+        ? paint.wave
+        : ripple.spectrumRgb(0.55, [0, 0, 0], dark, spectrumCode).map(Math.round);
+      palette = {
+        dark,
+        ink: paint.ink,
+        wave,
+        spectrum,
+        spectrumCode,
+        conv: true,
+        ambientIntensity: state.ambientGlow / 100,
+        alphaScale: params.alphaScale,
+        nebulaLiftScale: params.nebulaLiftScale,
+        auraLiftScale: params.auraLiftScale,
+        prismStrength: params.prismStrength,
+        aura: pointerState ?? null,
+      };
     }
     if (!field || geometryChanged || appearanceChanged || sleepDirty) {
       sleepDirty = false;
       newField();
-      field.draw(performance.now(), palette, true);
     }
+    if (!horizon) newHorizon();
+    horizon.resize(box.width, box.height, ripple.resolveHorizonDpr(devicePixelRatio, 0.72, document));
+    const now = performance.now();
+    const still = !lastFrame;
+    field.invalidate();
+    field.draw(now, palette, still);
+    if (state.ambientGlow === 0) horizon.clear();
+    else if (still) horizon.drawStaticSnapshot(now, horizonOptions(now, dark, true));
+    else horizon.draw(now, horizonOptions(now, dark, false));
   }
 
   function advance(now) {
     frame = 0;
     if (!field || quiet || document.hidden || !surface?.isConnected) return;
-    if (now >= waveUntil) {
-      newField();
-      field.draw(now, palette, true);
+    const gap = targetFpsGaps[state.targetFps] ?? 0;
+    if (gap > 0 && lastFrame && now - lastFrame < gap) {
+      frame = requestAnimationFrame(advance);
       return;
     }
-    waves.advance(lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 1 / 60, 24);
-    lastFrame = now;
-    field.draw(now, palette, true);
-    if (field.busy()) frame = requestAnimationFrame(advance);
-    else {
+    if (now >= waveUntil && !field.busy()) {
+      const settling = Boolean(lastFrame);
       lastFrame = 0;
       field.invalidate();
       field.draw(now, palette, true);
+      if (settling && state.ambientGlow > 0) horizon?.drawStaticSnapshot(now, horizonOptions(now, palette.dark, true));
+      return;
     }
+    waves.advance(lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 1 / 60, 12);
+    lastFrame = now;
+    field.draw(now, palette, false);
+    if (state.ambientGlow > 0) horizon?.draw(now, horizonOptions(now, palette.dark, false));
+    frame = requestAnimationFrame(advance);
   }
 
   function disturb(x, y, typing) {
     if (!field || quiet || document.hidden) return;
     const box = surface.getBoundingClientRect();
     if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) return;
+    const params = strengthParams[state.rippleStrength] ?? strengthParams.medium;
     waveUntil = performance.now() + 3800;
     const pulse = typing
-      ? { radiusScale: 0.56, amplitudeScale: palette.dark ? 0.28 : 0.40, duration: 0.24, frequency: 6, loadWeight: 0.32 }
-      : palette.dark
-        ? { radiusScale: 0.87, amplitudeScale: 0.55, duration: 0.28, loadWeight: 0.72 }
-        : { radiusScale: 0.95, amplitudeScale: 0.82, duration: 0.34, loadWeight: 0.88 };
-    pulse.amplitudeScale *= waveStrengths[state.rippleStrength];
+      ? { radiusScale: 0.56, amplitudeScale: (palette.dark ? 0.28 : 0.40) * params.amplitudeScale, duration: 0.24, frequency: 6, loadWeight: 0.32 }
+      : { radiusScale: params.radiusScale, amplitudeScale: params.amplitudeScale, duration: params.duration, loadWeight: params.loadWeight };
     waves.disturb((x - box.left) * columns / box.width, (y - box.top) * rows / box.height, pulse);
+    if (!frame) frame = requestAnimationFrame(advance);
+  }
+
+  function move(event) {
+    if (!field || quiet || document.hidden || !state?.pointerAura || state?.rippleTrigger === 'typing') return;
+    const target = event.target;
+    if (!(target instanceof Element) || !surface?.contains(target) || target.closest(blockedClick) || placement?.layout.contains(target)) {
+      leavePointer();
+      return;
+    }
+    const box = surface.getBoundingClientRect();
+    const x = event.clientX - box.left;
+    const y = event.clientY - box.top;
+    if (x < 0 || x >= box.width || y < 0 || y >= box.height) {
+      leavePointer();
+      return;
+    }
+    const params = strengthParams[state.rippleStrength] ?? strengthParams.medium;
+    const now = performance.now();
+    pointerState = { active: true, x, y, radius: params.auraRadius, strength: 1 };
+    palette.aura = pointerState;
+    let speed = 0;
+    if (lastPointer && now > lastPointer.time) {
+      const dist = Math.hypot(event.clientX - lastPointer.x, event.clientY - lastPointer.y);
+      speed = (dist * 1000) / Math.max(4, now - lastPointer.time);
+    }
+    lastPointer = { x: event.clientX, y: event.clientY, time: now };
+    if (speed >= params.skimmerMinSpeed && now - lastSkim >= params.skimmerGapMs) {
+      lastSkim = now;
+      const speedNorm = Math.min(1, (speed - params.skimmerMinSpeed) / 900);
+      waves.skimmer(x * columns / box.width, y * rows / box.height, speedNorm);
+      waveUntil = Math.max(waveUntil, now + 2600);
+    }
     if (!frame) frame = requestAnimationFrame(advance);
   }
 
@@ -174,6 +366,7 @@ export function createBackground() {
       if (!event.data || (!event.isTrusted && !matchesInput)) return;
     } else {
       if (!event.isTrusted) return;
+      if (event.inputType?.startsWith('delete')) return;
       composingInput = event.isComposing ? { editor, data: event.data } : null;
       if (event.isComposing) return;
     }
@@ -187,15 +380,36 @@ export function createBackground() {
     disturb(caret?.height ? caret.left : rect.left + 18, placement.layout.getBoundingClientRect().top - 5, true);
   }
 
+  function clearPointer() {
+    pointerState = null;
+    lastPointer = null;
+    if (palette) palette.aura = null;
+  }
+
+  function leavePointer() {
+    const hadPointer = Boolean(pointerState);
+    clearPointer();
+    if (hadPointer && !frame) frame = requestAnimationFrame(advance);
+  }
+
   const resize = new ResizeObserver(refresh);
-  window.addEventListener('scroll', () => { if (fixed) refresh(); }, { capture: true, passive: true, signal });
+  window.addEventListener('scroll', event => {
+    if (event.target === surface && transcript) positionTranscriptFade();
+    else if (fixed) refresh();
+  }, { capture: true, passive: true, signal });
+  window.addEventListener('pointermove', move, { capture: true, passive: true, signal });
   window.addEventListener('pointerdown', click, { capture: true, passive: true, signal });
+  window.addEventListener('pointerout', event => {
+    if (!event.relatedTarget) leavePointer();
+  }, { signal });
+  window.addEventListener('blur', leavePointer, { signal });
   document.addEventListener('input', type, { capture: true, signal });
   document.addEventListener('compositionend', type, { capture: true, signal });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       cancelAnimationFrame(frame);
       frame = lastFrame = 0;
+      clearPointer();
       sleepDirty = true;
     } else refresh();
   }, { signal });
@@ -205,8 +419,14 @@ export function createBackground() {
   function detach() {
     resize.disconnect();
     disposeField();
+    disposeHorizon();
+    clearPointer();
+    paint = null;
+    paletteKey = '';
     layer.remove();
     style.remove();
+    updateTopBand(null);
+    updateThread(false);
     surface?.removeAttribute(surfaceMarker);
     surface = null;
   }

@@ -48,9 +48,25 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
   const [initial, nativeSettings] = await Promise.all([
     call(first, 'read_prism_preferences'), call(second, settings.readTool),
   ]);
-  assert.deepEqual(nativeSettings.values, { backgroundRipples: true, desktopPets: true, reducedMotion: false });
+  assert.deepEqual(nativeSettings.values, {
+    backgroundRipples: true,
+    desktopPets: true,
+    pointerAura: false,
+    reducedMotion: false,
+    ignoreReducedMotion: false,
+    theme: '随系统',
+    ambientGlow: '35%',
+    darkAuraStyle: '极夜琉纱',
+    darkGlowRange: '标准',
+    accentTone: '随主题',
+    rippleStrength: '微光',
+    rippleTrigger: '点击与打字',
+    targetFps: '60',
+  });
   assert.deepEqual(nativeSettings.layout[0].items[0], { kind: 'tool', tool: 'open_prism_tavern' });
   const { tools } = await first.listTools();
+  const nativeUpdate = tools.find(tool => tool.name === settings.updateTool);
+  assert.deepEqual(nativeUpdate.outputSchema.required, ['values']);
   const tavern = tools.find(tool => tool.name === 'open_prism_tavern');
   assert.equal(tavern.title, '打开酒馆');
   assert.deepEqual(tavern._meta['openai/ui'].entrypoints, [{ type: 'global' }]);
@@ -67,30 +83,103 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
     backgroundRipples: false, desktopPets: true,
   };
   await writeFile(currentFile, JSON.stringify(preview6));
-  const upgraded = await call(first, 'read_prism_preferences');
+  const [upgraded, concurrentRead] = await Promise.all([
+    call(first, 'read_prism_preferences'), call(second, 'read_prism_preferences'),
+  ]);
   assert.deepEqual(upgraded, {
-    state: { ...preview6, ambientGlow: 100, darkGlowRange: 'standard', rippleStrength: 'medium', rippleTrigger: 'both' },
+    state: {
+      ...preview6,
+      focusDefaultsRevision: 1,
+      ambientGlow: 35,
+      darkGlowRange: 'standard',
+      darkAuraStyle: 'prism',
+      accentTone: 'follow',
+      rippleStrength: 'subtle',
+      rippleTrigger: 'both',
+      pointerAura: false,
+      ignoreReducedMotion: false,
+      targetFps: '60',
+    },
     repaired: false,
   });
-  assert.deepEqual(JSON.parse(await readFile(currentFile, 'utf8')), preview6);
+  assert.deepEqual(concurrentRead, upgraded);
+  assert.deepEqual(JSON.parse(await readFile(currentFile, 'utf8')), upgraded.state);
+  const oldEffects = { ambientGlow: 100, rippleStrength: 'medium', pointerAura: true, targetFps: '180' };
+  await writeFile(currentFile, JSON.stringify({ ...preview6, ...oldEffects }));
+  const [upgradeWhileSaving] = await Promise.all([
+    call(first, 'save_prism_preferences', { theme: 'crystal' }),
+    call(second, 'read_prism_preferences'),
+  ]);
+  assert.deepEqual(upgradeWhileSaving.state, { ...upgraded.state, theme: 'crystal' });
+  await call(first, 'save_prism_preferences', oldEffects);
+  for (const [key, value] of Object.entries(oldEffects)) {
+    assert.equal((await call(second, 'read_prism_preferences')).state[key], value);
+  }
+  await writeFile(currentFile, JSON.stringify({ ...preview6, ...oldEffects, rippleStrength: 'full' }));
+  const customized = await call(first, 'read_prism_preferences');
+  assert.deepEqual(customized.state, { ...upgraded.state, ...oldEffects, rippleStrength: 'full' });
   await writeFile(oldFile, JSON.stringify({ ...legacy, roster: 'off' }));
 
   await Promise.all([
-    call(first, 'save_prism_preferences', { rosterSlots: { k: false, d: true }, ambientGlow: 35, darkGlowRange: 'wide' }),
-    call(second, settings.updateTool, { set: { backgroundRipples: true, reducedMotion: true } }),
+    call(first, 'save_prism_preferences', {
+      rosterSlots: { k: false, d: true },
+      ambientGlow: 35,
+      darkGlowRange: 'wide',
+      accentTone: 'cobalt',
+    }),
+    call(second, settings.updateTool, {
+      set: { backgroundRipples: true, reducedMotion: true, darkAuraStyle: '幽邃光晕', targetFps: '120' },
+    }),
   ]);
   await Promise.all([
-    call(first, settings.updateTool, { set: { desktopPets: false, backgroundRipples: false } }),
-    call(second, 'save_prism_preferences', { rosterSlots: { m: true }, rippleStrength: 'full', rippleTrigger: 'typing' }),
+    call(first, settings.updateTool, { set: { desktopPets: false, backgroundRipples: false, pointerAura: false } }),
+    call(second, 'save_prism_preferences', {
+      rosterSlots: { m: true },
+      rippleStrength: 'full',
+      rippleTrigger: 'typing',
+      ignoreReducedMotion: true,
+    }),
   ]);
-  const expected = { version: 1, roster: 'r:c1,d1,w1+m', theme: 'warm', enabled: true, reducedMotion: true,
-    backgroundRipples: false, desktopPets: false, ambientGlow: 35, darkGlowRange: 'wide', rippleStrength: 'full', rippleTrigger: 'typing' };
+  const expected = {
+    version: 1,
+    roster: 'r:c1,d1,w1+m',
+    theme: 'warm',
+    enabled: true,
+    reducedMotion: true,
+    backgroundRipples: false,
+    desktopPets: false,
+    focusDefaultsRevision: 1,
+    ambientGlow: 35,
+    darkGlowRange: 'wide',
+    darkAuraStyle: 'neon',
+    accentTone: 'cobalt',
+    rippleStrength: 'full',
+    rippleTrigger: 'typing',
+    pointerAura: false,
+    ignoreReducedMotion: true,
+    targetFps: '120',
+  };
   const invalid = await first.callTool({ name: settings.updateTool, arguments: { set: { roster: 'off' } } });
   assert.equal(invalid.isError, true);
-  for (const patch of [{ ambientGlow: 50 }, { darkGlowRange: 'auto' }, { rippleStrength: 'high' }, { rippleTrigger: 'drag' }]) {
+  for (const patch of [
+    { ambientGlow: 50 },
+    { darkGlowRange: 'auto' },
+    { darkAuraStyle: 'lava' },
+    { accentTone: 'pink' },
+    { rippleStrength: 'high' },
+    { rippleTrigger: 'drag' },
+    { targetFps: '240' },
+  ]) {
     const response = await first.callTool({ name: 'save_prism_preferences', arguments: patch });
     assert.equal(response.isError, true);
   }
+  const hostTheme = await call(first, 'save_prism_preferences', { theme: 'host' });
+  assert.equal(hostTheme.state.theme, 'host');
+  const updated = await call(first, settings.updateTool, { set: { theme: 'warm' } });
+  assert.equal(updated.values.theme, '暖炭玄岩');
+  assert.equal(updated.values.ambientGlow, '35%');
+  assert.equal(updated.values.backgroundRipples, false);
+  assert.deepEqual(updated.values, (await call(second, settings.readTool)).values);
   const reopened = await connect();
   assert.deepEqual((await call(reopened, 'read_prism_preferences')).state, expected);
   assert.deepEqual(JSON.parse(await readFile(currentFile, 'utf8')), expected);

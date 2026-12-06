@@ -29,7 +29,7 @@ export function createPets() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   const listener = { signal: events.signal };
-  let rig, editor, composer, card, state, placement, frame = 0;
+  let rig, editor, composer, card, anchor, state, placement, frame = 0;
   let running = false, previousId = null, sleeping = true;
 
   function type(event) {
@@ -49,13 +49,24 @@ export function createPets() {
     perch.hidden = true;
   }
 
+  function floatingLayer() {
+    let level = 15;
+    for (let node = anchor; node && node !== document.body; node = node.parentElement) {
+      const zIndex = Number(getComputedStyle(node).zIndex);
+      if (Number.isInteger(zIndex)) level = Math.max(15, zIndex + 1);
+    }
+    return String(level);
+  }
+
   function draw() {
     frame = 0;
     if (!state?.enabled || state.roster === 'off' || !composer?.isConnected || !card?.isConnected || document.hidden) {
       park();
       return;
     }
-    const rect = card.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const top = placement.floating ? anchor.getBoundingClientRect().top : cardRect.top;
+    const rect = { left: cardRect.left, right: cardRect.right, width: cardRect.width, height: cardRect.height, top };
     if (rect.height <= 0 || rect.width < 170 || rect.top < 38 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) {
       park();
       return;
@@ -65,7 +76,9 @@ export function createPets() {
     if (!perch.isConnected) document.body.append(perch);
     perch.hidden = false;
     perch.toggleAttribute('data-quiet', quiet);
-    Object.assign(perch.style, { left: `${Math.round(rect.left)}px`, top: `${Math.round(rect.top - 84 * scale + 2)}px`,
+    const overlap = placement.floating ? -2 : 2;
+    Object.assign(perch.style, { left: `${Math.round(rect.left)}px`, top: `${Math.round(rect.top - 84 * scale + overlap)}px`,
+      zIndex: placement.floating ? floatingLayer() : '',
       width: `${Math.round(rect.width)}px`, height: `${Math.round(84 * scale)}px` });
     stage.style.width = `${rect.width / scale}px`;
     stage.style.transform = `scale(${scale})`;
@@ -101,12 +114,15 @@ export function createPets() {
       placement = nextPlacement;
       const nextComposer = nextPlacement?.composer;
       const nextCard = nextPlacement?.layout;
-      if (composer !== nextComposer || card !== nextCard) {
+      const nextAnchor = nextPlacement?.floating ?? nextCard;
+      if (composer !== nextComposer || card !== nextCard || anchor !== nextAnchor) {
         rig?.cancelPointerInteractions();
-        if (card) resize.unobserve(card);
+        resize.disconnect();
         composer = nextComposer;
         card = nextCard;
+        anchor = nextAnchor;
         if (card) resize.observe(card);
+        if (anchor && anchor !== card) resize.observe(anchor);
       }
       setEditor(nextPlacement?.editor);
       if (!card || !state.enabled || state.roster === 'off') park();

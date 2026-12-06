@@ -8,7 +8,13 @@
 </head>
 <body>
   <main>
-    <h1>Prism 酒馆</h1>
+    <header class="tavern-topbar">
+      <h1>Prism 酒馆</h1>
+      <div class="view-tabs" id="windows-view-tabs" role="tablist" aria-label="酒馆视图切换" hidden>
+        <button type="button" role="tab" id="tab-stage" aria-selected="true" aria-controls="prism-stage-panel">选角舞台</button>
+        <button type="button" role="tab" id="tab-settings" aria-selected="false" aria-controls="prism-settings" tabindex="-1">外观与波纹</button>
+      </div>
+    </header>
     <div class="connection">
       <p id="preference-status" role="status">正在连接本地 Prism…</p>
       <button type="button" id="retry-preferences" hidden>重试读取偏好</button>
@@ -35,26 +41,52 @@
       </div>
       <p id="start-status" role="status"></p>
       <template id="windows-settings">
-        <h2 class="settings-heading" id="appearance-heading">外观与版面</h2>
+        <h2 class="settings-heading" id="preset-heading">场景预设</h2>
+        <fieldset class="settings-card scene-card" aria-labelledby="preset-heading" disabled>
+          <div class="scene-presets" role="group" aria-labelledby="preset-heading">
+            <button type="button" class="scene-preset-btn" data-scene-preset="ultra">
+              <span class="scene-name">全效光学</span>
+              <span class="scene-desc">极光 + 鲜明波纹</span>
+            </button>
+            <button type="button" class="scene-preset-btn" data-scene-preset="focus">
+              <span class="scene-name">专注阅读</span>
+              <span class="scene-desc">柔和光晕 + 微光</span>
+            </button>
+            <button type="button" class="scene-preset-btn" data-scene-preset="eco">
+              <span class="scene-name">静谧节能</span>
+              <span class="scene-desc">静态背景 + 低耗</span>
+            </button>
+          </div>
+        </fieldset>
+        <h2 class="settings-heading" id="appearance-heading">外观与光谱</h2>
         <fieldset class="settings-card" aria-labelledby="appearance-heading" disabled>
           <div role="radiogroup" aria-labelledby="theme-title" aria-describedby="theme-description">
             <div class="settings-row stacked-setting">
               <div class="setting-copy">
                 <span id="theme-title">主题配色</span>
-                <span class="setting-description" id="theme-description">同步酒馆和聊天背景，随系统时跟随 ChatGPT 外观。</span>
+                <span class="setting-description" id="theme-description">同步酒馆与聊天背景；“宿主原色”保留 ChatGPT 底色并叠加波纹。</span>
               </div>
-              <div class="setting-segments">
+              <div class="setting-segments theme-segments">
                 <label><input type="radio" name="theme" value="auto"><span>随系统</span></label>
+                <label><input type="radio" name="theme" value="host"><span>宿主原色</span></label>
                 <label><input type="radio" name="theme" value="obsidian"><span>深空黑曜</span></label>
                 <label><input type="radio" name="theme" value="warm"><span>暖炭玄岩</span></label>
-              </div>
-            </div>
-            <div class="settings-row">
-              <span class="setting-copy">浅色材质</span>
-              <div class="setting-segments">
                 <label><input type="radio" name="theme" value="crystal"><span>白昼冷晶</span></label>
                 <label><input type="radio" name="theme" value="alabaster"><span>暖白画册</span></label>
               </div>
+            </div>
+          </div>
+          <div class="settings-row stacked-setting" role="radiogroup" aria-labelledby="accent-tone-label" aria-describedby="accent-tone-description">
+            <div class="setting-copy">
+              <span id="accent-tone-label">波纹光谱色调</span>
+              <span class="setting-description" id="accent-tone-description">切换背景字符、星云与水波纹的色彩光谱。</span>
+            </div>
+            <div class="setting-segments">
+              <label><input type="radio" name="accentTone" value="follow"><span>随主题</span></label>
+              <label><input type="radio" name="accentTone" value="cobalt"><span>钴蓝</span></label>
+              <label><input type="radio" name="accentTone" value="iris"><span>虹彩</span></label>
+              <label><input type="radio" name="accentTone" value="amber"><span>琥珀</span></label>
+              <label><input type="radio" name="accentTone" value="mono"><span>单色</span></label>
             </div>
           </div>
         </fieldset>
@@ -63,52 +95,77 @@
           <label class="settings-row">
             <span class="setting-copy">
               <span id="background-label">聊天背景</span>
-              <span class="setting-description" id="background-description">关闭后恢复 ChatGPT 原生背景。</span>
+              <span class="setting-description" id="background-description">关闭后恢复 ChatGPT 原生背景与静态区。</span>
             </span>
             <input type="checkbox" id="chat-background" aria-labelledby="background-label" aria-describedby="background-description">
           </label>
-          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ambient-glow-label">
-            <span class="setting-copy" id="ambient-glow-label">氛围光亮度</span>
-            <div class="setting-segments">
-              <label><input type="radio" name="ambientGlow" value="0"><span>关闭</span></label>
-              <label><input type="radio" name="ambientGlow" value="35"><span>35%</span></label>
-              <label><input type="radio" name="ambientGlow" value="70"><span>70%</span></label>
-              <label><input type="radio" name="ambientGlow" value="100"><span>100%</span></label>
+          <fieldset class="settings-subgroup" data-background-controls>
+            <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ambient-glow-label" aria-describedby="ambient-glow-description">
+              <span class="setting-copy">
+                <span id="ambient-glow-label">氛围光亮度</span>
+                <span class="setting-description" id="ambient-glow-description">同时调节底部极光与字符星云的整体亮度。</span>
+              </span>
+              <div class="setting-segments">
+                <label><input type="radio" name="ambientGlow" value="0"><span>关闭</span></label>
+                <label><input type="radio" name="ambientGlow" value="35"><span>35%</span></label>
+                <label><input type="radio" name="ambientGlow" value="70"><span>70%</span></label>
+                <label><input type="radio" name="ambientGlow" value="100"><span>100%</span></label>
+              </div>
             </div>
-          </div>
-          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="dark-glow-label" aria-describedby="dark-glow-description">
-            <span class="setting-copy">
-              <span id="dark-glow-label">深色光晕范围</span>
-              <span class="setting-description" id="dark-glow-description">在 ChatGPT 使用深色外观时生效。</span>
-            </span>
-            <div class="setting-segments">
-              <label><input type="radio" name="darkGlowRange" value="narrow"><span>窄</span></label>
-              <label><input type="radio" name="darkGlowRange" value="standard"><span>标准</span></label>
-              <label><input type="radio" name="darkGlowRange" value="wide"><span>宽</span></label>
+            <div class="settings-row stacked-background-setting" data-dark-aura-row role="radiogroup" aria-labelledby="dark-aura-style-label" aria-describedby="dark-aura-style-description">
+              <span class="setting-copy">
+                <span id="dark-aura-style-label">深色极光风格</span>
+                <span class="setting-description" id="dark-aura-style-description">深色外观下的地平线极光着色器样式。</span>
+              </span>
+              <div class="setting-segments">
+                <label><input type="radio" name="darkAuraStyle" value="prism"><span>极夜琉纱</span></label>
+                <label><input type="radio" name="darkAuraStyle" value="neon"><span>幽邃光晕</span></label>
+              </div>
             </div>
-          </div>
-          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ripple-strength-label" aria-describedby="ripple-strength-description">
-            <span class="setting-copy">
-              <span id="ripple-strength-label">波纹强度</span>
-              <span class="setting-description" id="ripple-strength-description">关闭波纹时保留静态背景。</span>
-            </span>
-            <div class="setting-segments">
-              <label><input type="radio" name="rippleStrength" value="off"><span>关闭</span></label>
-              <label><input type="radio" name="rippleStrength" value="subtle"><span>微光</span></label>
-              <label><input type="radio" name="rippleStrength" value="medium"><span>标准</span></label>
-              <label><input type="radio" name="rippleStrength" value="full"><span>鲜明</span></label>
+            <div class="settings-row stacked-background-setting" data-dark-aura-row role="radiogroup" aria-labelledby="dark-glow-label" aria-describedby="dark-glow-description">
+              <span class="setting-copy">
+                <span id="dark-glow-label">深色光晕范围</span>
+                <span class="setting-description" id="dark-glow-description">在 ChatGPT 使用深色外观时生效。</span>
+              </span>
+              <div class="setting-segments">
+                <label><input type="radio" name="darkGlowRange" value="narrow"><span>窄</span></label>
+                <label><input type="radio" name="darkGlowRange" value="standard"><span>标准</span></label>
+                <label><input type="radio" name="darkGlowRange" value="wide"><span>宽</span></label>
+              </div>
             </div>
-          </div>
-          <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ripple-trigger-label">
-            <span class="setting-copy" id="ripple-trigger-label">波纹触发</span>
-            <div class="setting-segments">
-              <label><input type="radio" name="rippleTrigger" value="both"><span>点击与打字</span></label>
-              <label><input type="radio" name="rippleTrigger" value="click"><span>仅点击</span></label>
-              <label><input type="radio" name="rippleTrigger" value="typing"><span>仅打字</span></label>
+            <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ripple-strength-label" aria-describedby="ripple-strength-description">
+              <span class="setting-copy">
+                <span id="ripple-strength-label">波纹强度</span>
+                <span class="setting-description" id="ripple-strength-description">控制交互水波扩散与星云抬升幅度；关闭时保留静态背景。</span>
+              </span>
+              <div class="setting-segments">
+                <label><input type="radio" name="rippleStrength" value="off"><span>关闭</span></label>
+                <label><input type="radio" name="rippleStrength" value="subtle"><span>微光</span></label>
+                <label><input type="radio" name="rippleStrength" value="medium"><span>标准</span></label>
+                <label><input type="radio" name="rippleStrength" value="full"><span>鲜明</span></label>
+              </div>
             </div>
-          </div>
+            <div class="settings-row stacked-background-setting" role="radiogroup" aria-labelledby="ripple-trigger-label" aria-describedby="ripple-trigger-description">
+              <span class="setting-copy">
+                <span id="ripple-trigger-label">波纹触发</span>
+                <span class="setting-description" id="ripple-trigger-description">选择点击空白区或打字时触发波纹。</span>
+              </span>
+              <div class="setting-segments">
+                <label><input type="radio" name="rippleTrigger" value="both"><span>点击与打字</span></label>
+                <label><input type="radio" name="rippleTrigger" value="click"><span>仅点击</span></label>
+                <label><input type="radio" name="rippleTrigger" value="typing"><span>仅打字</span></label>
+              </div>
+            </div>
+            <label class="settings-row" data-pointer-aura-row>
+              <span class="setting-copy">
+                <span id="pointer-aura-label">光标微澜与光斑</span>
+                <span class="setting-description" id="pointer-aura-description">鼠标划过聊天空白区时产生轻掠尾迹与柔光跟随。</span>
+              </span>
+              <input type="checkbox" id="pointer-aura" aria-labelledby="pointer-aura-label" aria-describedby="pointer-aura-description">
+            </label>
+          </fieldset>
         </fieldset>
-        <h2 class="settings-heading" id="pets-heading">桌宠与动效</h2>
+        <h2 class="settings-heading" id="pets-heading">桌宠与动效性能</h2>
         <div class="settings-card">
           <fieldset aria-labelledby="pets-heading" disabled>
             <label class="settings-row">
@@ -119,9 +176,31 @@
               <input type="checkbox" id="pets" aria-labelledby="pets-label" aria-describedby="pets-description">
             </label>
             <label class="settings-row">
-              <span class="setting-copy">减少动态效果</span>
-              <input type="checkbox" id="motion">
+              <span class="setting-copy">
+                <span id="motion-label">减少动态效果</span>
+                <span class="setting-description" id="motion-description">停用酒馆舞台与聊天区的连续波纹及流光动画。</span>
+              </span>
+              <input type="checkbox" id="motion" aria-labelledby="motion-label" aria-describedby="motion-description">
             </label>
+            <label class="settings-row" data-motion-dependent>
+              <span class="setting-copy">
+                <span id="ignore-motion-label">忽略系统减弱动画</span>
+                <span class="setting-description" id="ignore-motion-description">即使系统开启“减弱动画效果”，仍允许播放 Prism 波纹。</span>
+              </span>
+              <input type="checkbox" id="ignore-reduced-motion" aria-labelledby="ignore-motion-label" aria-describedby="ignore-motion-description">
+            </label>
+            <div class="settings-row stacked-background-setting" data-motion-dependent role="radiogroup" aria-labelledby="fps-label" aria-describedby="fps-description">
+              <span class="setting-copy">
+                <span id="fps-label">目标帧率</span>
+                <span class="setting-description" id="fps-description">控制动态背景最高刷新率以平衡流畅度与功耗。</span>
+              </span>
+              <div class="setting-segments">
+                <label><input type="radio" name="targetFps" value="60"><span>60</span></label>
+                <label><input type="radio" name="targetFps" value="120"><span>120</span></label>
+                <label><input type="radio" name="targetFps" value="180"><span>180</span></label>
+                <label><input type="radio" name="targetFps" value="native"><span>原生</span></label>
+              </div>
+            </div>
           </fieldset>
           <div class="settings-row">
             <span class="setting-copy">桌宠阵容</span>

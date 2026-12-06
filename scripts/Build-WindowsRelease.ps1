@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $project = Join-Path $repo 'windows/Prism.Windows.csproj'
 $version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version
-$preview = "$version-preview.9"
+$preview = "$version-preview.10"
 $dotnetExe = (Get-Command $Dotnet -ErrorAction Stop).Source
 $nsisExe = (Get-Command $MakeNsis -ErrorAction Stop).Source
 $destinationPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
@@ -65,6 +65,7 @@ foreach ($manifest in 'plugin.json', '.codex-plugin/plugin.json') {
     $json.description = 'Open Prism Tavern to choose input-card companions and customize the chat background, glow, and ripples.'
     if ($json.Contains('interface')) {
         $json.interface.displayName = 'Prism Tavern Preview'
+        $json.interface.shortDescription = 'Choose companions and customize chat background, glow, and ripples.'
         $json.interface.longDescription = $json.description
     }
     $json | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $marketPlugin $manifest) -Encoding utf8NoBOM

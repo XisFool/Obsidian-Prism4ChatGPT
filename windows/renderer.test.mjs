@@ -132,21 +132,39 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await wait(120);
   await screenshot('fixture-click-wave-next');
 
-  const state = { version: 1, roster: 'r:c1', enabled: true, reducedMotion: true, theme: 'auto', backgroundRipples: true, desktopPets: true };
+  const state = { version: 1, focusDefaultsRevision: 1, roster: 'r:c1', enabled: true, reducedMotion: true, theme: 'auto', backgroundRipples: true, desktopPets: true };
   const layer = `document.querySelector('[data-prism-windows-ripples]')`;
+  const glyphCanvas = `${layer}.querySelector('[data-prism-glyph-field]')`;
+  const horizon = `${layer}.querySelector('[data-prism-horizon]')`;
+  await evaluate(`globalThis.prismTestHorizon = ${horizon};
+    globalThis.prismHorizonGl = prismTestHorizon.getContext('webgl2');
+    globalThis.prismHorizonDraws = 0;
+    if (prismHorizonGl) {
+      const draw = prismHorizonGl.drawArrays;
+      prismHorizonGl.drawArrays = function (...args) {
+        prismHorizonDraws++;
+        return draw.apply(this, args);
+      };
+    }
+    true;`);
   const paints = [
     ['dark', 'auto', 'rgb(14, 14, 17)'], ['dark', 'warm', 'rgb(20, 20, 19)'],
     ['dark', 'crystal', 'rgb(17, 25, 37)'], ['dark', 'alabaster', 'rgb(32, 25, 21)'],
+    ['dark', 'host', 'rgba(0, 0, 0, 0)'],
     ['light', 'auto', 'rgb(244, 247, 251)'], ['light', 'alabaster', 'rgb(246, 244, 238)'],
     ['light', 'warm', 'rgb(248, 240, 232)'], ['light', 'obsidian', 'rgb(244, 243, 247)'],
+    ['light', 'host', 'rgba(0, 0, 0, 0)'],
   ];
   for (const [scheme, theme, base] of paints) {
-    await evaluate(`globalThis.prismPreviousCanvas = ${layer}.querySelector('canvas');
+    await evaluate(`globalThis.prismPreviousCanvas = ${glyphCanvas};
+      globalThis.prismPreviousHorizonDraws = prismHorizonDraws;
       document.documentElement.classList.toggle('dark', '${scheme}' === 'dark');
       document.documentElement.dataset.theme = '${scheme}';
       PrismWindowsBundle.mount().refresh(${JSON.stringify({ ...state, theme, desktopPets: false })});`);
     await eventually(() => evaluate(`getComputedStyle(${layer}).backgroundColor === '${base}' &&
-      ${layer}.querySelector('canvas') !== globalThis.prismPreviousCanvas`));
+      ${glyphCanvas} !== globalThis.prismPreviousCanvas`));
+    assert.equal(await evaluate(`${horizon} === prismTestHorizon &&
+      (!prismHorizonGl || (!prismHorizonGl.isContextLost() && prismHorizonDraws > prismPreviousHorizonDraws))`), true);
     assert.deepEqual(await evaluate(card), original);
   }
   await evaluate(`delete document.documentElement.dataset.theme; document.documentElement.classList.add('dark'); true;`);
@@ -159,19 +177,51 @@ test('isolated renderer paints behind native content and cleans up on each mount
     await mouse(465, 328, 'mousePressed', 1);
     await mouse(465, 328, 'mouseReleased', 0);
   }
+  const viewport = await evaluate('({ width: innerWidth, height: innerHeight })');
+  const widthBeforeResize = await evaluate(`${horizon}.width`);
+  await send('Emulation.setDeviceMetricsOverride', { width: viewport.width - 80, height: 680, deviceScaleFactor: 1.5, mobile: false });
+  await paintBackground({ theme: 'warm', reducedMotion: false, pointerAura: true });
+  await eventually(() => evaluate(`${horizon}.width !== ${widthBeforeResize}`));
+  assert.equal(await evaluate(`${horizon} === prismTestHorizon && (!prismHorizonGl || !prismHorizonGl.isContextLost())`), true);
+  const pointerIdle = await screenshot(null, area);
+  await mouse(465, 328, 'mouseMoved', 0);
+  await eventually(async () => await screenshot(null, area) !== pointerIdle);
+  await wait(120);
+  await mouse(469, 328, 'mouseMoved', 0);
+  const pointerUniform = `(() => {
+    const gl = ${glyphCanvas}.getContext('webgl2');
+    if (!gl) return null;
+    const program = gl.getParameter(gl.CURRENT_PROGRAM);
+    return Array.from(gl.getUniform(program, gl.getUniformLocation(program, 'aura')));
+  })()`;
+  const expectedPointer = await evaluate(`(() => {
+    const box = ${layer}.getBoundingClientRect();
+    return [(469 - box.left) * 1.5, (328 - box.top) * 1.5];
+  })()`);
+  if (await evaluate(pointerUniform)) {
+    await eventually(async () => {
+      const [x, y, , strength] = await evaluate(pointerUniform);
+      return x === expectedPointer[0] && y === expectedPointer[1] && strength > 0;
+    });
+  }
+  await mouse(100, 328, 'mouseMoved', 0);
+  await eventually(async () => await screenshot(null, area) === pointerIdle);
+  await send('Emulation.clearDeviceMetricsOverride');
+  await eventually(() => evaluate(`innerWidth === ${viewport.width} && innerHeight === ${viewport.height}`));
+
   const glow = `${layer}.firstElementChild`;
   await paintBackground({ rippleStrength: 'off', ambientGlow: 35, darkGlowRange: 'narrow' });
   assert.equal(await evaluate(`getComputedStyle(${glow}).opacity`), '0.35');
   const narrow = await evaluate(`${glow}.style.backgroundImage`);
-  const staticCanvas = await evaluate(`${layer}.querySelector('canvas').toDataURL()`);
+  const pixels35 = await screenshot(null, area);
   await paintBackground({ rippleStrength: 'off', ambientGlow: 70, darkGlowRange: 'wide' });
   assert.equal(await evaluate(`getComputedStyle(${glow}).opacity`), '0.7');
   const wide = await evaluate(`${glow}.style.backgroundImage`);
   assert.notEqual(wide, narrow);
   const glowWidth = gradient => Number(gradient.match(/radial-gradient\((?:ellipse )?([\d.]+)%/)[1]);
   assert.ok(glowWidth(wide) > glowWidth(narrow));
-  assert.equal(await evaluate(`${layer}.querySelector('canvas').toDataURL()`), staticCanvas);
   const staticPixels = await screenshot(null, area);
+  assert.notEqual(staticPixels, pixels35);
   await clickBackground();
   await wait(120);
   assert.equal(await screenshot(null, area), staticPixels);
@@ -237,11 +287,14 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await eventually(async () => await screenshot(null, area) !== beforeLightClick);
   await screenshot('fixture-light-click-wave');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await paintBackground({ rippleStrength: 'full' });
+  await paintBackground({ rippleStrength: 'full', ignoreReducedMotion: false });
   const reducedPixels = await screenshot(null, area);
   await clickBackground();
   await wait(120);
   assert.equal(await screenshot(null, area), reducedPixels);
+  await paintBackground({ rippleStrength: 'full', ignoreReducedMotion: true });
+  await clickBackground();
+  await eventually(async () => await screenshot(null, area) !== reducedPixels);
   await send('Emulation.setEmulatedMedia', { features: [] });
   await evaluate(`delete document.documentElement.dataset.theme; document.documentElement.classList.add('dark'); true;`);
 
@@ -289,6 +342,82 @@ test('isolated renderer paints behind native content and cleans up on each mount
     await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify(state)})`);
     await eventually(() => evaluate(`${counts}.every(count => count === 1)`));
   }
+  await evaluate(`PrismWindowsBundle.mount().dispose(); true;`);
+  assert.deepEqual(await evaluate(counts), [0, 0, 0]);
+
+  function installHostLayout() {
+    document.documentElement.classList.remove('dark');
+    document.body.innerHTML = `<style>
+      [data-app-shell-workspace] { position:fixed; inset:0 0 0 190px; background:white }
+      [data-app-shell-titlebar] { position:absolute; inset:0 0 auto; height:52px }
+      #thread-page { position:absolute; inset:0 }
+      .thread-scroll-container { height:calc(100% - 52px); margin-top:52px; overflow:auto }
+      #transcript { min-height:1500px }
+      #footer-paint { position:absolute; inset:auto 0 0; height:112px }
+      #footer-paint::before, #footer-paint::after { content:""; position:absolute; inset:auto 0 0; height:58px }
+      #footer-paint::before { background:linear-gradient(transparent,white) }
+      #footer-paint::after { background:white; height:26px }
+      #thread-page .ComposerLayoutBody_fixture { position:relative; margin:0 auto; z-index:1 }
+      #float-shell { position:fixed; z-index:45; right:100px; bottom:20px }
+      [data-floating-chat-surface] { border-radius:18px; overflow:hidden; background:white; color:#15171b }
+      [data-floating-chat-surface] header { padding:14px }
+      [data-floating-chat-surface] .ComposerLayoutBody_fixture { margin:0; width:410px }
+      webview { display:block; width:100%; height:100% }
+    </style>
+    <div data-app-shell-workspace>
+      <header data-app-shell-titlebar><div data-app-shell-main-titlebar>聊天标题</div></header>
+      <div id="thread-page"><section class="thread-scroll-container">
+        <div id="transcript"><div data-thread-user-message-navigation-content>测试会话</div></div>
+        <div id="footer-paint"><div data-thread-scroll-footer><div data-thread-composer-backdrop>
+          <div data-composer-placement="thread"><div class="ComposerLayoutBody_fixture">
+            <div class="ProseMirror" contenteditable="true"></div>
+          </div></div>
+        </div></div></div>
+      </section></div>
+    </div>`;
+    return true;
+  }
+  await evaluate(`(${installHostLayout.toString()})()`);
+  await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({
+    ...state, focusDefaultsRevision: undefined, ambientGlow: 100, rippleStrength: 'medium', pointerAura: true, targetFps: '180',
+  })});`);
+  await eventually(() => evaluate(`document.querySelector('[data-prism-windows-thread-footer]')?.id === 'footer-paint'`));
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('#thread-page')).backgroundImage.includes('rgb(244, 247, 251)')`), true);
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::before').backgroundImage`), 'none');
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::after').backgroundColor`), 'rgba(0, 0, 0, 0)');
+  assert.equal(await evaluate(`getComputedStyle(${layer}.firstElementChild).opacity`), '0.35');
+  const fade = `document.querySelector('#transcript').style.getPropertyValue('--prism-windows-fade-start')`;
+  const beforeScroll = await evaluate(fade);
+  await evaluate(`document.querySelector('.thread-scroll-container').scrollTop = 150; true;`);
+  await eventually(() => evaluate(`${fade} !== ${JSON.stringify(beforeScroll)}`));
+  await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({ ...state, theme: 'host' })});`);
+  await eventually(() => evaluate(`!document.querySelector('[data-prism-windows-top-band],[data-prism-windows-thread-footer],[data-prism-windows-transcript]')`));
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::after').backgroundColor`), 'rgb(255, 255, 255)');
+
+  function openFloatingChat() {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div id="float-shell"><div data-floating-chat-surface data-floating-chat-dock-position="bottom-right">
+      <header>新聊天</header>
+      <div data-composer-placement="floating"><div class="ComposerLayoutBody_fixture">
+        <div class="ProseMirror" contenteditable="true"></div>
+      </div></div></div></div>
+      <div id="tavern-container" style="position:fixed;inset:52px 0 0 190px;z-index:20;background:#eee">
+        <webview title="打开酒馆"></webview>
+      </div>`);
+    return true;
+  }
+  await evaluate(`(${openFloatingChat.toString()})()`);
+  await eventually(() => evaluate(`(() => {
+    const pet = document.querySelector('[data-prism-native-pets]');
+    const float = document.querySelector('[data-floating-chat-surface]').getBoundingClientRect();
+    return !pet.hidden && Math.abs(pet.getBoundingClientRect().bottom - float.top + 2) <= 1;
+  })()`));
+  assert.equal(await evaluate(`(() => {
+    const r = ${actor}.getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.hasAttribute('data-prism-native-pets');
+  })()`), true);
+  await evaluate(`document.querySelector('#float-shell').remove(); true;`);
+  await eventually(() => evaluate(`document.querySelector('[data-prism-native-pets]').style.zIndex === ''`));
   await evaluate(`PrismWindowsBundle.mount().dispose(); true;`);
   assert.deepEqual(await evaluate(counts), [0, 0, 0]);
 });

@@ -7,27 +7,91 @@ import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import actors from '../../../vendor/prism/dual-mascot-rig.js';
-import { themes, ambientGlowLevels, darkGlowRanges, rippleStrengths, rippleTriggers } from '../../../shared/settings.cjs';
+import {
+  themes, windowsThemes, ambientGlowLevels, darkGlowRanges, darkAuraStyles,
+  accentTones, rippleStrengths, rippleTriggers, targetFpsOptions,
+} from '../../../shared/settings.cjs';
 import { preferenceDirectory } from '../../../shared/preference-path.cjs';
 import { preferenceStore } from './preferences.mjs';
 
 const windowsEdition = typeof __PRISM_WINDOWS__ !== 'undefined' && __PRISM_WINDOWS__;
-const identity = { name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.9' : '0.1.2' };
+const identity = { name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.10' : '0.1.2' };
 const uri = `ui://prism/tavern-v${identity.version}.html`;
 const server = new McpServer(identity);
 const store = preferenceStore(preferenceDirectory(windowsEdition), windowsEdition ? preferenceDirectory() : undefined);
 const appOnly = { ui: { visibility: ['app'] } };
 const noSideEffects = { readOnlyHint: true, openWorldHint: false };
 const localWrite = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const toggles = {
-  backgroundRipples: '聊天背景',
-  desktopPets: '显示输入卡桌宠',
-  reducedMotion: '减少动态效果',
+const booleanSettings = {
+  backgroundRipples: { title: '聊天背景', description: '关闭后恢复 ChatGPT 原生背景。' },
+  desktopPets: { title: '显示输入卡桌宠', description: '让已上场的桌宠出现在聊天输入框上沿。' },
+  pointerAura: { title: '光标微澜与光斑', description: '鼠标划过空白区域时产生微澜与局部光斑。' },
+  reducedMotion: { title: '减少动态效果', description: '停用连续波纹与舞台动画。' },
+  ignoreReducedMotion: { title: '忽略系统减弱动画', description: '忽略系统“减弱动画效果”设置以启用波纹与舞台动效。' },
 };
-const togglePatch = z.strictObject({
-  backgroundRipples: z.boolean().optional(),
-  desktopPets: z.boolean().optional(),
-  reducedMotion: z.boolean().optional(),
+const enumSettings = {
+  theme: {
+    title: '主题配色',
+    description: '同步酒馆与聊天背景，“宿主原色”仅叠加波纹与光晕。',
+    options: [['auto', '随系统'], ['host', '宿主原色'], ['obsidian', '深空黑曜'], ['warm', '暖炭玄岩'], ['crystal', '白昼冷晶'], ['alabaster', '暖白画册']],
+  },
+  ambientGlow: {
+    title: '氛围光亮度',
+    description: '同时控制底部极光与字符星云的整体亮度。',
+    options: [[0, '关闭'], [35, '35%'], [70, '70%'], [100, '100%']],
+  },
+  darkAuraStyle: {
+    title: '深色极光风格',
+    description: '在深色外观下选择地平线极光着色风格。',
+    options: [['prism', '极夜琉纱'], ['neon', '幽邃光晕']],
+  },
+  darkGlowRange: {
+    title: '深色光晕范围',
+    description: '在深色外观下调节底部极光展开宽度。',
+    options: [['narrow', '窄'], ['standard', '标准'], ['wide', '宽']],
+  },
+  accentTone: {
+    title: '波纹光谱色调',
+    description: '自定义字符与波纹的色彩光谱。',
+    options: [['follow', '随主题'], ['cobalt', '钴蓝'], ['iris', '虹彩'], ['amber', '琥珀'], ['mono', '单色']],
+  },
+  rippleStrength: {
+    title: '波纹强度',
+    description: '关闭波纹时保留静态字符背景。',
+    options: [['off', '关闭'], ['subtle', '微光'], ['medium', '标准'], ['full', '鲜明']],
+  },
+  rippleTrigger: {
+    title: '波纹触发',
+    description: '选择触发水波特效的交互方式。',
+    options: [['both', '点击与打字'], ['click', '仅点击'], ['typing', '仅打字']],
+  },
+  targetFps: {
+    title: '目标帧率',
+    description: '限制动态波纹的最高渲染帧率以平衡功耗。',
+    options: [['60', '60'], ['120', '120'], ['180', '180'], ['native', '原生']],
+  },
+};
+
+function enumChoices(options) {
+  return [...new Set(options.flatMap(([raw, label]) => [String(raw), label]))];
+}
+
+function decodeEnumSetting(key, input) {
+  const match = enumSettings[key]?.options.find(([raw, label]) => label === input || raw === input || String(raw) === input);
+  return match ? match[0] : undefined;
+}
+
+function encodeEnumSetting(key, value) {
+  const match = enumSettings[key]?.options.find(([raw]) => raw === value);
+  return match ? match[1] : String(value);
+}
+
+const settingsPatch = z.strictObject({
+  ...Object.fromEntries(Object.keys(booleanSettings).map(key => [key, z.boolean().optional()])),
+  ...Object.fromEntries(Object.entries(enumSettings).map(([key, spec]) => {
+    const strings = z.enum(enumChoices(spec.options));
+    return [key, (key === 'ambientGlow' ? z.union([z.literal(ambientGlowLevels), strings]) : strings).optional()];
+  })),
 }).refine(patch => Object.keys(patch).length > 0);
 
 function result(text, structuredContent, isError = false) {
@@ -54,16 +118,40 @@ function registerWindowsSettings() {
   server.server.registerCapabilities({ experimental: {
     'openai/settings': { readTool: 'read_prism_settings', updateTool: 'update_prism_settings' },
   } });
-  const keys = Object.keys(toggles);
+  const keys = [...Object.keys(booleanSettings), ...Object.keys(enumSettings)];
+  const valuesSchema = z.record(z.string(), z.union([z.boolean(), z.string()]));
+  function settingsValues(snapshot) {
+    return Object.fromEntries(keys.map(key => [
+      key,
+      key in enumSettings ? encodeEnumSetting(key, snapshot[key]) : snapshot[key],
+    ]));
+  }
+
+  const schemaProperties = {
+    ...Object.fromEntries(Object.entries(booleanSettings).map(([key, spec]) => [key, {
+      type: 'boolean',
+      title: spec.title,
+      description: spec.description,
+    }])),
+    ...Object.fromEntries(Object.entries(enumSettings).map(([key, spec]) => [key, {
+      type: 'string',
+      title: spec.title,
+      description: spec.description,
+      enum: spec.options.map(([, label]) => label),
+    }])),
+  };
   server.registerTool('read_prism_settings', {
     inputSchema: {},
     outputSchema: {
       schema: z.object({
         type: z.literal('object'),
-        properties: z.record(z.string(), z.object({ type: z.literal('boolean'), title: z.string() })),
+        properties: z.record(z.string(), z.union([
+          z.object({ type: z.literal('boolean'), title: z.string(), description: z.string().optional() }),
+          z.object({ type: z.literal('string'), title: z.string(), enum: z.array(z.string()), description: z.string().optional() }),
+        ])),
         required: z.array(z.string()),
       }),
-      values: z.record(z.string(), z.boolean()),
+      values: valuesSchema,
       layout: z.array(z.object({
         kind: z.literal('group'),
         title: z.string(),
@@ -81,21 +169,48 @@ function registerWindowsSettings() {
     return result('Prism settings loaded.', {
       schema: {
         type: 'object',
-        properties: Object.fromEntries(keys.map(key => [key, { type: 'boolean', title: toggles[key] }])),
+        properties: schemaProperties,
         required: keys,
       },
-      values: Object.fromEntries(keys.map(key => [key, loaded.structuredContent.state[key]])),
-      layout: [{ kind: 'group', title: 'Prism', items: [
-        { kind: 'tool', tool: 'open_prism_tavern' },
-        ...keys.map(property => ({ kind: 'property', property })),
-      ] }],
+      values: settingsValues(loaded.structuredContent.state),
+      layout: [
+        { kind: 'group', title: 'Prism', items: [
+          { kind: 'tool', tool: 'open_prism_tavern' },
+          { kind: 'property', property: 'theme' },
+          { kind: 'property', property: 'backgroundRipples' },
+          { kind: 'property', property: 'desktopPets' },
+        ] },
+        { kind: 'group', title: '背景与波纹特效', items: [
+          { kind: 'property', property: 'ambientGlow' },
+          { kind: 'property', property: 'darkAuraStyle' },
+          { kind: 'property', property: 'darkGlowRange' },
+          { kind: 'property', property: 'accentTone' },
+          { kind: 'property', property: 'rippleStrength' },
+          { kind: 'property', property: 'rippleTrigger' },
+          { kind: 'property', property: 'pointerAura' },
+        ] },
+        { kind: 'group', title: '动效与性能', items: [
+          { kind: 'property', property: 'reducedMotion' },
+          { kind: 'property', property: 'ignoreReducedMotion' },
+          { kind: 'property', property: 'targetFps' },
+        ] },
+      ],
     });
   });
   server.registerTool('update_prism_settings', {
-    inputSchema: z.strictObject({ set: togglePatch }),
+    inputSchema: z.strictObject({ set: settingsPatch }),
+    outputSchema: { values: valuesSchema },
     annotations: localWrite,
     _meta: appOnly,
-  }, ({ set }) => savePreferences(set));
+  }, async ({ set }) => {
+    const normalized = Object.fromEntries(Object.entries(set).map(([key, val]) => [
+      key,
+      key in enumSettings ? decodeEnumSetting(key, val) : val,
+    ]));
+    const saved = await savePreferences(normalized);
+    if (saved.isError) return saved;
+    return result('Prism settings saved locally.', { values: settingsValues(saved.structuredContent.state) });
+  });
 }
 
 if (windowsEdition) registerWindowsSettings();
@@ -111,7 +226,7 @@ registerAppResource(server, 'Prism Tavern', uri, { mimeType: RESOURCE_MIME_TYPE 
 
 registerAppTool(server, 'open_prism_tavern', {
   title: windowsEdition ? '打开酒馆' : 'Prism Tavern',
-  description: 'Open the Prism Tavern to choose your Windows pixel companions.',
+  description: 'Open the Prism Tavern casting stage and customize chat background, glow, and ripple effects.',
   inputSchema: {},
   annotations: noSideEffects,
   _meta: {
@@ -138,7 +253,7 @@ registerAppTool(server, 'save_prism_preferences', {
       w: z.boolean().optional(),
       m: z.boolean().optional(),
     }).refine(slots => Object.keys(slots).length > 0).optional(),
-    theme: z.enum(themes).optional(),
+    theme: z.enum(windowsEdition ? windowsThemes : themes).optional(),
     enabled: z.boolean().optional(),
     reducedMotion: z.boolean().optional(),
     ...(windowsEdition && {
@@ -146,8 +261,13 @@ registerAppTool(server, 'save_prism_preferences', {
       desktopPets: z.boolean().optional(),
       ambientGlow: z.literal(ambientGlowLevels).optional(),
       darkGlowRange: z.enum(darkGlowRanges).optional(),
+      darkAuraStyle: z.enum(darkAuraStyles).optional(),
+      accentTone: z.enum(accentTones).optional(),
       rippleStrength: z.enum(rippleStrengths).optional(),
       rippleTrigger: z.enum(rippleTriggers).optional(),
+      pointerAura: z.boolean().optional(),
+      ignoreReducedMotion: z.boolean().optional(),
+      targetFps: z.enum(targetFpsOptions).optional(),
     }),
   }).refine(patch => Object.keys(patch).length > 0),
   annotations: localWrite,
