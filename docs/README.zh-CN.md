@@ -8,11 +8,14 @@
 
 [English](../README.md) | 简体中文 (当前)
 
-<img src="../assets/screenshots/hero-light.png" alt="浅色 Codex 工作区，显示 Prism 背景和像素桌宠" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/hero-dark.png">
+  <img src="../assets/screenshots/hero-light.png" alt="Codex 工作区，显示 Prism 背景和像素桌宠" width="100%">
+</picture>
 
 </div>
 
-工作区图片来自隔离环境中的 preview.8 测试；酒馆图片展示后续界面。
+浅色工作区图片来自隔离环境中的 preview.8 测试；深色工作区和酒馆图片展示后续界面。
 
 > **非官方项目。** 本项目独立维护，与 OpenAI、[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 和 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH) 无隶属关系。
 
@@ -22,17 +25,23 @@
 
 酒馆提供随系统、宿主原色、深空黑曜、暖炭玄岩、白昼冷晶、暖白画册主题，以及全效光学、专注阅读、静谧节能场景预设。可调整氛围光亮度、深色极光风格与光晕范围，以及波纹光谱色调。
 
-![酒馆外观与波纹设置](../assets/screenshots/tavern-settings.png)
+![深空黑曜与暖炭玄岩聊天背景对比](../assets/screenshots/themes.png)
+
+*深色 Codex 工作区中的深空黑曜（左）与暖炭玄岩（右）。*
 
 ### 点击、打字与光标波纹
 
 点击聊天空白区或在输入框打字可触发波纹；光标掠过聊天空白区时可产生微澜和局部光斑。可调整波纹强度、触发方式、光标效果、目标帧率（60 / 120 / 180 / 原生），以及是否忽略系统减弱动画。启用减少动态效果时，静态背景仍可显示。
+
+![点击、打字和移动光标触发聊天区波纹的动态演示](../assets/screenshots/ripples.webp)
 
 ### 酒馆选角舞台与像素桌宠
 
 在选角舞台点击角色、名牌或阵容预设，选择显示在输入框上沿的伙伴。阵容保存在本机；选择「全员休息」可隐藏桌宠。
 
 ![酒馆选角舞台](../assets/screenshots/tavern-stage.png)
+
+![酒馆外观与波纹设置](../assets/screenshots/tavern-settings.png)
 
 ## 安装与升级
 
