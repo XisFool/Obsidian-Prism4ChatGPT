@@ -24,6 +24,9 @@ html, body {
   bottom: 0;
   width: 96px;
   height: 84px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
   transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
 }
 

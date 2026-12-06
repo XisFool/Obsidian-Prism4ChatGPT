@@ -13,7 +13,9 @@ internal sealed class ComposerLocator
     private const string ChromePrefix = "ComposerChrome-";
     private static readonly TreeWalker Raw = TreeWalker.RawViewWalker;
     private static readonly System.Windows.Automation.Condition Editors = new AndCondition(
-        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+        new OrCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ComboBox)),
         new PropertyCondition(AutomationElement.IsOffscreenProperty, false));
     private static readonly System.Windows.Automation.Condition VisibleText = new AndCondition(
         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text),
@@ -106,7 +108,11 @@ internal sealed class ComposerLocator
         Candidate? recognized = null;
         foreach (AutomationElement editor in editors)
         {
-            if (!editor.Current.ClassName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(EditorClass))
+            var details = editor.Current;
+            if (!details.ClassName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(EditorClass))
+                continue;
+            if (details.ControlType == ControlType.ComboBox && (!details.IsEnabled || !details.IsKeyboardFocusable ||
+                editor.GetCurrentPropertyValue(ValuePattern.IsReadOnlyProperty, true) is true))
                 continue;
             var candidate = FindCardAncestors(editor);
             if (candidate is null || !TryReadCard(candidate, client, dpi, out _))
@@ -204,6 +210,10 @@ internal sealed class ComposerLocator
     private static (bool Blocked, PhysicalRect[] Obstacles) MeasureObstacles(
         Candidate candidate, PhysicalRect card, PhysicalRect client, uint dpi)
     {
+        if (candidate.Editor.Current.ControlType == ControlType.ComboBox &&
+            candidate.Editor.GetCurrentPropertyValue(ExpandCollapsePattern.ExpandCollapseStateProperty, true) is ExpandCollapseState.Expanded)
+            return (true, []);
+
         var focused = AutomationElement.FocusedElement;
         if (focused is not null && focused.Current.ProcessId == candidate.Editor.Current.ProcessId && IsPopup(focused))
             return (true, []);

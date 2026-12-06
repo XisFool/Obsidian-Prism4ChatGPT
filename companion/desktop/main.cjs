@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen } = require('electron');
 const { spawn } = require('node:child_process');
 const { watch } = require('node:fs');
 const { mkdir, readFile } = require('node:fs/promises');
@@ -25,6 +25,10 @@ async function run() {
   let locator = null;
   let lastSample = 0;
   let lastPaint = '';
+  let layoutRevision = 0;
+  let shapeKey = '';
+  let pendingPress;
+  let pressTimer;
   let frame = null;
   let watchTimer;
   let watchHandle;
@@ -67,11 +71,69 @@ async function run() {
     return !closing && !paused && prefs.enabled && prefs.roster !== 'off';
   }
 
+  function forgetPress() {
+    clearTimeout(pressTimer);
+    pendingPress = undefined;
+  }
+
+  function deliverPress(released = false) {
+    const press = pendingPress;
+    forgetPress();
+    if (!press || closing || overlay.isDestroyed() || !shapeKey) return;
+    if (released) {
+      overlay.webContents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...press.local });
+    } else if (locator?.stdin.writable) {
+      locator.stdin.write(`left-down ${press.physical.x} ${press.physical.y}\n`);
+    }
+  }
+
+  // Chromium can discard the first press on a window that cannot activate.
+  overlay.hookWindowMessage(0x0021, (_, message) => { // WM_MOUSEACTIVATE
+    if (!shapeKey || message.readUInt16LE(2) !== 0x0201) return; // WM_LBUTTONDOWN
+    const point = screen.getCursorScreenPoint();
+    const bounds = overlay.getContentBounds();
+    forgetPress();
+    pendingPress = {
+      local: { x: point.x - bounds.x, y: point.y - bounds.y },
+      physical: screen.dipToScreenPoint(point),
+    };
+    pressTimer = setTimeout(deliverPress, 8);
+  });
+  overlay.hookWindowMessage(0x0201, forgetPress); // WM_LBUTTONDOWN
+  overlay.hookWindowMessage(0x0202, () => deliverPress(true)); // WM_LBUTTONUP
+
+  function clearShape() {
+    forgetPress();
+    if (!shapeKey) return;
+    overlay.setIgnoreMouseEvents(true);
+    overlay.setShape([]);
+    shapeKey = '';
+  }
+
+  function updateShape(event, revision, rectangles) {
+    if (closing || overlay.isDestroyed() || event.sender !== overlay.webContents ||
+        revision !== layoutRevision || !overlay.isVisible() || !lastPaint) return;
+    if (!Array.isArray(rectangles) || !rectangles.length || rectangles.length > 1024 || !rectangles.every(rect =>
+      rect && [rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
+      rect.x >= 0 && rect.y >= 0 && rect.width > 0 && rect.height > 0 &&
+      rect.x + rect.width <= WINDOW.width && rect.y + rect.height <= WINDOW.height)) {
+      clearShape();
+      return;
+    }
+    const key = JSON.stringify(rectangles);
+    if (key === shapeKey) return;
+    overlay.setShape(rectangles);
+    if (!shapeKey) overlay.setIgnoreMouseEvents(false);
+    shapeKey = key;
+  }
+  ipcMain.on('prism:shape', updateShape);
+
   function paint() {
     if (closing || overlay.isDestroyed()) return;
     const seat = canShow() && Date.now() - lastSample < 1400 ? placeStage(frame) : null;
     if (!seat) {
       if (overlay.isVisible()) {
+        clearShape();
         overlay.webContents.send('prism:render', null);
         overlay.hide();
       }
@@ -85,8 +147,6 @@ async function run() {
     const area = display.bounds;
     const x = Math.max(area.x, Math.min(anchor.x, area.x + area.width - WINDOW.width));
     const y = Math.max(area.y, anchor.y - WINDOW.height);
-    const bounds = overlay.getBounds();
-    if (bounds.x !== x || bounds.y !== y) overlay.setPosition(x, y);
 
     const pixelsPerDip = frame.dpi / 96;
     const next = {
@@ -97,10 +157,13 @@ async function run() {
       compact: seat.compact,
       ...prefs,
     };
-    const serialized = JSON.stringify(next);
+    const serialized = JSON.stringify([x, y, display.id, frame.dpi, next]);
     if (serialized !== lastPaint) {
+      clearShape();
+      const bounds = overlay.getBounds();
+      if (bounds.x !== x || bounds.y !== y) overlay.setPosition(x, y);
       lastPaint = serialized;
-      overlay.webContents.send('prism:render', next);
+      overlay.webContents.send('prism:render', { ...next, revision: ++layoutRevision });
     }
     if (!overlay.isVisible()) overlay.showInactive();
   }
@@ -122,7 +185,10 @@ async function run() {
     const locatorExe = app.isPackaged
       ? path.join(process.resourcesPath, 'locator', 'PrismLocator.exe')
       : path.resolve(__dirname, '../windows/bin/Release/net10.0-windows/win-x64/publish/PrismLocator.exe');
-    const current = spawn(locatorExe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    const handle = overlay.getNativeWindowHandle().readBigUInt64LE().toString();
+    const current = spawn(locatorExe, ['--overlay', handle, String(process.pid)], {
+      windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
+    });
     locator = current;
     current.stdin.on('error', () => {});
     const lines = createInterface({ input: current.stdout });
@@ -191,6 +257,8 @@ async function run() {
   screen.on('display-metrics-changed', paint);
   app.once('before-quit', () => {
     closing = true;
+    forgetPress();
+    ipcMain.removeListener('prism:shape', updateShape);
     clearInterval(visibilityTimer);
     clearInterval(refreshTimer);
     clearTimeout(watchTimer);

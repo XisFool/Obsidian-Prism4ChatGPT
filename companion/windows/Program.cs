@@ -21,9 +21,14 @@ internal static class Program
 
         var wake = new AutoResetEvent(false);
         bool ownerExited = false;
+        var overlayMouse = OverlayMouse.FromArguments(args);
         new Thread(() =>
         {
-            try { _ = Console.In.Read(); }
+            try
+            {
+                while (Console.In.ReadLine() is string line)
+                    overlayMouse?.Handle(line);
+            }
             finally { Volatile.Write(ref ownerExited, true); wake.Set(); }
         }) { IsBackground = true, Name = "Prism companion lifetime" }.Start();
         WindowEvents.Start(wake, desktop);

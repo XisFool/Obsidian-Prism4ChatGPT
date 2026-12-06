@@ -1,6 +1,6 @@
 {
   "name": "prism-chatgpt-companion",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Prism companions for the ChatGPT Windows input box",
   "author": "Obsidian Prism Windows contributors",
   "license": "GPL-3.0-only",
