@@ -1,12 +1,15 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32;
 
 internal sealed class PluginSetup(string installPath)
 {
     private const string Market = "prism-windows-preview";
     private const string Plugin = "prism@prism-windows-preview";
+    private const string InstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\PrismChatGPTWindows";
     private string Catalog => Path.Combine(installPath, "marketplace");
     private string PluginRoot => Path.Combine(Catalog, "plugins", "prism");
     private string StateFile => Path.Combine(installPath, "prism-install.json");
@@ -20,6 +23,8 @@ internal sealed class PluginSetup(string installPath)
         string codexHome = isolated is null ? LocalHost.DefaultCodexHome() : Path.Combine(isolated, "codex");
         if (previous is not null && (!SamePath(previous.CodexHome, codexHome) || previous.Isolated != isolated))
             throw new HostException("此 Prism 安装已绑定另一个测试配置或 Codex 配置目录。");
+        if (isolated is not null && File.Exists(BindingFile(codexHome)) && !OwnsBinding(codexHome))
+            throw new HostException("此隔离配置已绑定另一份 Prism 安装。");
         Directory.CreateDirectory(codexHome);
         string codex = LocalHost.StoreCodexPath();
         var market = Marketplace(codex, codexHome, isolated);
@@ -47,21 +52,27 @@ internal sealed class PluginSetup(string installPath)
             if (ownership.Plugin && !IsEnabledVersion(plugin, version))
                 _ = RunJson(codex, codexHome, isolated, "plugin", "add", Plugin, "--json");
 
-            string bundle = PluginRoot;
             var enabled = InstalledPlugin(codex, codexHome, isolated);
             if (!IsEnabledVersion(enabled, version))
                 throw new HostException("Codex 没有启用本次安装的 Prism Tavern 版本。请检查插件权限或策略。");
 
             var runtime = RunJson(codex, codexHome, isolated, "mcp", "list", "--json").EnumerateArray()
                 .FirstOrDefault(server => Get(server, "name") == "prism_windows_preview");
-            string cachedNode = Path.Combine(codexHome, "plugins", "cache", Market, "prism", version, "runtime", "node.exe");
+            string cache = Path.Combine(codexHome, "plugins", "cache", Market, "prism", version);
+            string cachedNode = Path.Combine(cache, "runtime", "node.exe");
+            string cachedServer = Path.Combine(cache, "dist", "server.cjs");
             if (!IsTrue(runtime, "enabled") || !runtime.TryGetProperty("transport", out var transport) ||
-                !SamePath(Get(transport, "command"), cachedNode) || !File.Exists(cachedNode))
+                !SamePath(Get(transport, "command"), cachedNode) || !File.Exists(cachedNode) ||
+                !transport.TryGetProperty("args", out var arguments) || arguments.ValueKind != JsonValueKind.Array ||
+                arguments.GetArrayLength() != 1 || arguments[0].ValueKind != JsonValueKind.String ||
+                !SamePath(arguments[0].GetString(), cachedServer))
                 throw new HostException("Codex 无法从插件缓存启动 Prism 内置的 Node 运行时。");
+            if (!File.Exists(cachedServer) || !ServerMatchesPackage(cachedServer))
+                throw new HostException("Codex 缓存中的 Prism 服务与安装包不一致，请重新安装 Prism Tavern。");
 
-            _ = Run(Path.Combine(bundle, "runtime", "node.exe"), codexHome, isolated,
-                [Path.Combine(bundle, "dist", "server.cjs"), "--initialize-preferences"]);
+            _ = Run(cachedNode, codexHome, isolated, [cachedServer, "--initialize-preferences"]);
             if (ownership.Shortcut) WriteShortcut(link, isolated);
+            if (isolated is not null) WriteJson(BindingFile(codexHome), new { InstallPath = Normalize(installPath) });
         }
         catch
         {
@@ -72,6 +83,14 @@ internal sealed class PluginSetup(string installPath)
             }
             throw;
         }
+    }
+
+    private bool ServerMatchesPackage(string cachedServer)
+    {
+        using var packaged = File.OpenRead(Path.Combine(PluginRoot, "dist", "server.cjs"));
+        using var installed = File.OpenRead(cachedServer);
+        return packaged.Length == installed.Length &&
+            SHA256.HashData(packaged).AsSpan().SequenceEqual(SHA256.HashData(installed));
     }
 
     public void Remove()
@@ -95,7 +114,38 @@ internal sealed class PluginSetup(string installPath)
         }
         string link = ShortcutPath(owned.Isolated);
         if (owned.Shortcut && File.Exists(link) && ShortcutMatches(link, owned.Isolated)) File.Delete(link);
+        if (owned.Isolated is not null && OwnsBinding(owned.CodexHome)) File.Delete(BindingFile(owned.CodexHome));
         File.Delete(StateFile);
+    }
+
+    public (string CodexHome, string? Isolated) EnableInstallation()
+    {
+        var owned = ReadOwnership() ?? throw new HostException("找不到 Prism 安装记录，请重新安装 Prism。");
+        if (owned.Isolated is not null)
+        {
+            string root = LocalHost.IsolationRoot(owned.Isolated);
+            if (SamePath(owned.CodexHome, Path.Combine(root, "codex")) && OwnsBinding(owned.CodexHome))
+                return (owned.CodexHome, root);
+        }
+        else
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(InstallKey);
+            if (SamePath(key?.GetValue("InstallLocation") as string, installPath))
+                return (owned.CodexHome, null);
+        }
+        throw new HostException("Prism 安装与当前配置不匹配，请检查安装后重试。");
+    }
+
+    private static string BindingFile(string codexHome) => Path.Combine(codexHome, "prism-windows-install.json");
+
+    private bool OwnsBinding(string codexHome)
+    {
+        try
+        {
+            using var binding = JsonDocument.Parse(File.ReadAllText(BindingFile(codexHome)));
+            return SamePath(Get(binding.RootElement, "InstallPath"), installPath);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException or JsonException) { return false; }
     }
 
     private JsonElement Marketplace(string codex, string home, string? isolated) =>
@@ -116,13 +166,15 @@ internal sealed class PluginSetup(string installPath)
         ? JsonSerializer.Deserialize<Ownership>(File.ReadAllText(StateFile)) ?? throw new IOException("Invalid Prism installation record.")
         : null;
 
-    private void WriteOwnership(Ownership state)
+    private void WriteOwnership(Ownership state) => WriteJson(StateFile, state);
+
+    private static void WriteJson<T>(string path, T value)
     {
-        string temporary = StateFile + ".tmp";
+        string temporary = path + ".tmp";
         try
         {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(state));
-            File.Move(temporary, StateFile, true);
+            File.WriteAllText(temporary, JsonSerializer.Serialize(value));
+            File.Move(temporary, path, true);
         }
         finally { File.Delete(temporary); }
     }

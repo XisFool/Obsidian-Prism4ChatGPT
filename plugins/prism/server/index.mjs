@@ -13,6 +13,7 @@ import {
 } from '../../../shared/settings.cjs';
 import { preferenceDirectory } from '../../../shared/preference-path.cjs';
 import { preferenceStore } from './preferences.mjs';
+import { enableWindows } from './enable-windows.mjs';
 
 const windowsEdition = typeof __PRISM_WINDOWS__ !== 'undefined' && __PRISM_WINDOWS__;
 const identity = { name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.10' : '0.1.2' };
@@ -118,6 +119,16 @@ function registerWindowsSettings() {
   server.server.registerCapabilities({ experimental: {
     'openai/settings': { readTool: 'read_prism_settings', updateTool: 'update_prism_settings' },
   } });
+  server.registerTool('enable_prism', {
+    title: '启用 Prism（必要时重启 ChatGPT）',
+    description: '在当前窗口启用 Prism。需要重开时，ChatGPT 会正常退出并自动打开。',
+    inputSchema: z.strictObject({}),
+    annotations: { ...localWrite, idempotentHint: false },
+    _meta: appOnly,
+  }, async (_args, { signal }) => {
+    const { status, text } = await enableWindows(__dirname, signal);
+    return result(text, { status }, status !== 'accepted');
+  });
   const keys = [...Object.keys(booleanSettings), ...Object.keys(enumSettings)];
   const valuesSchema = z.record(z.string(), z.union([z.boolean(), z.string()]));
   function settingsValues(snapshot) {
@@ -175,6 +186,7 @@ function registerWindowsSettings() {
       values: settingsValues(loaded.structuredContent.state),
       layout: [
         { kind: 'group', title: 'Prism', items: [
+          { kind: 'tool', tool: 'enable_prism' },
           { kind: 'tool', tool: 'open_prism_tavern' },
           { kind: 'property', property: 'theme' },
           { kind: 'property', property: 'backgroundRipples' },

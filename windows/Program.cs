@@ -10,6 +10,9 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--submit-plugin-enable", var submission]) return PluginEnable.Submit(submission);
+        bool fromPlugin = args is ["--enable-from-plugin", _];
+        PluginEnable? enable = null;
         string? isolated = null;
         bool installing = args is ["--install", ..] or ["--uninstall"];
         try
@@ -34,11 +37,17 @@ internal static class Program
                 finally { instance.ReleaseMutex(); }
             }
 
-            if (args is ["--isolated", var path]) isolated = LocalHost.IsolationRoot(path);
+            if (fromPlugin)
+            {
+                enable = PluginEnable.Open(args[1]);
+                isolated = enable.Isolated;
+            }
+            else if (args is ["--isolated", var path]) isolated = LocalHost.IsolationRoot(path);
             else if (args.Length != 0) return 2;
             if (!Acquire(instance, TimeSpan.Zero))
             {
-                if (isolated is null && !stop.WaitOne(0)) _ = LocalHost.ActivateStore();
+                if (fromPlugin) throw new HostException("Prism 已在运行或正在启用。");
+                if (isolated is null && !stop.WaitOne(0)) WindowsClient.FocusAttached();
                 return 0;
             }
             try
@@ -48,13 +57,17 @@ internal static class Program
                 var wait = ThreadPool.RegisterWaitForSingleObject(stop, (_, _) => cancellation.Cancel(), null, -1, true);
                 try
                 {
-                    using var host = LocalHost.Launch(isolated);
                     try
                     {
+                        enable?.AcceptAsync(cancellation.Token).GetAwaiter().GetResult();
+                        using var host = WindowsClient.OpenAsync(isolated, cancellation.Token, enable?.Target).GetAwaiter().GetResult();
                         string preferences = Path.Combine(LocalHost.LocalApplicationData(isolated), "PrismChatGPTWindows", "preferences.json");
                         RendererBridge.RunAsync(host, preferences, cancellation.Token).GetAwaiter().GetResult();
                     }
-                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                    {
+                        enable?.Fail("Prism 启用已取消。");
+                    }
                 }
                 finally { wait.Unregister(null); }
             }
@@ -63,12 +76,14 @@ internal static class Program
         }
         catch (Exception error)
         {
-            string message = error is HostException ? error.Message : "Prism 无法完成操作。请重试。";
-            if (installing) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "install-error.txt"), message);
+            string message = error is HostException ? error.Message : $"Prism 无法完成操作（错误 0x{error.HResult:X8}）。";
+            if (fromPlugin) enable?.Fail(message);
+            else if (installing) File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "install-error.txt"), message);
             else if (isolated is not null) File.WriteAllText(Path.Combine(isolated, "prism-error.txt"), message);
             else _ = MessageBox(IntPtr.Zero, message, "ChatGPT + Prism", 0x40);
             return 1;
         }
+        finally { enable?.Finish(); }
     }
 
     private static bool Acquire(Mutex mutex, TimeSpan timeout)
