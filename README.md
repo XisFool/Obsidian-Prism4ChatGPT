@@ -4,7 +4,7 @@
 
 Themes, ambient light, ripples, and pixel companions for ChatGPT on Windows.
 
-![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Version: 0.2.0-preview.10](https://img.shields.io/badge/version-0.2.0--preview.10-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](./NOTICE)
+![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Version: 0.2.0-preview.11](https://img.shields.io/badge/version-0.2.0--preview.11-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](./NOTICE)
 
 English (Current) | [简体中文](./docs/README.zh-CN.md)
 
@@ -56,7 +56,7 @@ Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-<version>-win-x64.exe
 Get-Content .\Prism-for-ChatGPT-<version>-win-x64.exe.sha256
 ```
 
-Replace `<version>` with the actual version and confirm that the hash values match. Install the Microsoft Store version of ChatGPT and run the installer; an existing preview can be upgraded in place. Fully exit ChatGPT via **File → Quit ChatGPT**, then launch **ChatGPT + Prism** from the Start menu. In Codex, open **Explore** on the left, find **打开酒馆**, and optionally pin it to the sidebar. Open it to choose companions and switch between the stage and appearance settings.
+Replace `<version>` with the actual version and confirm that the hash values match. Install the Microsoft Store version of ChatGPT and run the installer; an existing preview can be upgraded in place. Open **ChatGPT + Prism** from the Start menu. If ChatGPT is already open, Prism connects when possible. Otherwise it requests a normal quit and reopens ChatGPT automatically. Complete any quit confirmation that ChatGPT displays. In Codex, open **Explore** on the left, find **打开酒馆**, and optionally pin it to the sidebar. Open it to choose companions and switch between the stage and appearance settings.
 
 ### Building from Source
 

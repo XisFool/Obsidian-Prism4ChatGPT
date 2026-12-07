@@ -4,7 +4,7 @@
 
 为 Windows 版 ChatGPT 带来主题、氛围光、波纹和像素桌宠。
 
-![发行状态：预览](https://img.shields.io/badge/release-preview-blue) ![版本：0.2.0-preview.10](https://img.shields.io/badge/version-0.2.0--preview.10-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](../LICENSE) [![署名：NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](../NOTICE)
+![发行状态：预览](https://img.shields.io/badge/release-preview-blue) ![版本：0.2.0-preview.11](https://img.shields.io/badge/version-0.2.0--preview.11-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](../LICENSE) [![署名：NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](../NOTICE)
 
 [English](../README.md) | 简体中文 (当前)
 
@@ -56,7 +56,7 @@ Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-<version>-win-x64.exe
 Get-Content .\Prism-for-ChatGPT-<version>-win-x64.exe.sha256
 ```
 
-将 `<version>` 替换为实际版本，并确认两者一致。安装微软商店版 ChatGPT 后运行安装程序；已有预览版可覆盖升级。在「文件 → 退出 ChatGPT」完全退出客户端，再从开始菜单打开 **ChatGPT + Prism**。在 Codex 左侧「探索」找到 **打开酒馆**，可将其固定到侧边栏。打开酒馆后即可选择桌宠并在舞台和外观设置之间切换。
+将 `<version>` 替换为实际版本，并确认两者一致。安装微软商店版 ChatGPT 后运行安装程序；已有预览版可覆盖升级。从开始菜单打开 **ChatGPT + Prism**。如果 ChatGPT 已打开，Prism 会优先连接当前窗口，必要时请求正常退出并自动重开。若 ChatGPT 显示退出确认，请在客户端内处理。在 Codex 左侧「探索」找到 **打开酒馆**，可将其固定到侧边栏。打开酒馆后即可选择桌宠并在舞台和外观设置之间切换。
 
 ### 从源码构建
 

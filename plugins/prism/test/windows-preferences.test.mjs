@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -8,14 +8,38 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const plugin = process.env.PRISM_WINDOWS_PLUGIN;
 const scratch = process.env.PRISM_TEST_TMP;
 
+async function isolatedBundle(directory, root) {
+  const bundle = await realpath(directory);
+  const location = relative(await realpath(root), bundle);
+  assert.ok(location && !isAbsolute(location) && location.split(sep)[0] !== '..',
+    'Use a Windows test bundle inside PRISM_TEST_TMP.');
+  const parts = bundle.toLowerCase().split(sep);
+  assert.ok(!parts.some((part, index) => part === 'plugins' && parts[index + 1] === 'cache'),
+    'Use an unpacked Windows test bundle outside the Codex plugin cache.');
+  return bundle;
+}
+
+test('Windows regression fixture rejects a Codex cache before starting MCP', { skip: !scratch }, async t => {
+  const local = await mkdtemp(join(scratch, 'prism-windows-cache-'));
+  t.after(() => rm(local, { recursive: true, force: true }));
+  const cache = join(local, '.codex', 'plugins', 'cache', 'prism-windows-preview', 'prism', '0.2.0-preview.12');
+  const unpacked = join(local, 'unpacked');
+  await mkdir(cache, { recursive: true });
+  await mkdir(unpacked);
+  await assert.rejects(isolatedBundle(cache, local), /outside the Codex plugin cache/);
+  await assert.rejects(isolatedBundle(local, unpacked), /inside PRISM_TEST_TMP/);
+  assert.equal(await isolatedBundle(unpacked, local), await realpath(unpacked));
+});
+
 test('Windows Tavern uses one local snapshot for migration and concurrent updates', { skip: !plugin }, async t => {
   assert.ok(scratch, 'Supply PRISM_TEST_TMP for the isolated test profile.');
+  const bundle = await isolatedBundle(plugin, scratch);
   const local = await mkdtemp(join(scratch, 'prism-windows-mcp-'));
   const oldDirectory = join(local, 'PrismChatGPT');
   const oldFile = join(oldDirectory, 'preferences.json');
   const currentFile = join(local, 'PrismChatGPTWindows', 'preferences.json');
   const legacy = { version: 1, roster: 'r:c1,k1,w1', theme: 'warm', enabled: false, reducedMotion: true };
-  const manifest = JSON.parse(await readFile(join(plugin, 'mcp.json'), 'utf8'));
+  const manifest = JSON.parse(await readFile(join(bundle, 'mcp.json'), 'utf8'));
   const runtime = manifest.mcpServers.prism_windows_preview;
   const clients = [];
   t.after(async () => {
@@ -29,10 +53,10 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
     const client = new Client({ name: 'prism-windows-tests', version: '1.0.0' });
     clients.push(client);
     await client.connect(new StdioClientTransport({
-      command: resolve(plugin, runtime.command),
-      args: runtime.args.map(arg => arg.replace('${PLUGIN_ROOT}', plugin)),
-      cwd: plugin,
-      env: { LOCALAPPDATA: local, PATH: join(process.env.SystemRoot, 'System32') },
+      command: resolve(bundle, runtime.command),
+      args: runtime.args.map(arg => arg.replace('${PLUGIN_ROOT}', bundle)),
+      cwd: bundle,
+      env: { CODEX_HOME: join(local, 'codex'), LOCALAPPDATA: local, PATH: join(process.env.SystemRoot, 'System32') },
     }));
     return client;
   }
@@ -63,8 +87,20 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
     rippleTrigger: '点击与打字',
     targetFps: '60',
   });
-  assert.deepEqual(nativeSettings.layout[0].items[0], { kind: 'tool', tool: 'open_prism_tavern' });
+  assert.deepEqual(nativeSettings.layout[0].items.slice(0, 2), [
+    { kind: 'tool', tool: 'enable_prism' },
+    { kind: 'tool', tool: 'open_prism_tavern' },
+  ]);
   const { tools } = await first.listTools();
+  const enable = tools.find(tool => tool.name === 'enable_prism');
+  assert.equal(enable.title, '启用 Prism（必要时重启 ChatGPT）');
+  assert.deepEqual(enable.inputSchema.properties, {});
+  assert.deepEqual(enable._meta.ui, { visibility: ['app'] });
+  const arbitraryTarget = await first.callTool({ name: enable.name, arguments: { executable: 'other.exe' } });
+  assert.equal(arbitraryTarget.isError, true);
+  const uninstalled = await first.callTool({ name: enable.name, arguments: {} });
+  assert.equal(uninstalled.isError, true);
+  assert.deepEqual(uninstalled.structuredContent, { status: 'install-unavailable' });
   const nativeUpdate = tools.find(tool => tool.name === settings.updateTool);
   assert.deepEqual(nativeUpdate.outputSchema.required, ['values']);
   const tavern = tools.find(tool => tool.name === 'open_prism_tavern');
