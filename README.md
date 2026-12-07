@@ -4,9 +4,11 @@
 
 Themes, ambient light, ripples, and pixel companions for ChatGPT on Windows.
 
-![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Source build: 0.2.0-preview.13](https://img.shields.io/badge/source%20build-0.2.0--preview.13-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](./NOTICE)
+![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Version: 0.2.0-preview.13](https://img.shields.io/badge/version-0.2.0--preview.13-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](./NOTICE)
 
 English (Current) | [简体中文](./docs/README.zh-CN.md)
+
+**[Download the Windows installer](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe)** · [Release notes and checksum](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/hero-dark.png">
@@ -47,20 +49,18 @@ Choose companions using the characters, nameplates, or lineup presets in the Tav
 
 ### GitHub Releases Installer
 
-There are currently no published releases. Until an installer is available on [GitHub Releases](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases), build it from source as described below or use an existing local preview installer. The installer sets up the launcher and local Tavern plugin for the current Windows user; importing the plugin alone does not install the chat effects.
+The preview supports Windows 11 x64 and requires the Microsoft Store version of ChatGPT. If ChatGPT is already installed, install Prism once:
 
-To install or upgrade:
+1. [Download the installer](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe) from the [preview release](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13). On the release page, choose the `.exe` installer, not a source archive.
+2. Run the installer and follow its prompts. It automatically registers **Prism Tavern Preview** and adds **ChatGPT + Prism** to the Start menu; there is no separate plugin import.
+3. Open **ChatGPT + Prism** from the Start menu. The background, ripples and selected companions load automatically. If ChatGPT is already open, Prism connects when possible; if it requests a normal quit and restart, complete any confirmation in ChatGPT.
 
-1. Install the Microsoft Store version of ChatGPT, then obtain the Windows x64 installer and its `.sha256` file.
-2. In PowerShell, run the following from the directory containing the files, replacing the example filename if needed. Confirm that both SHA-256 values match:
+For an upgrade, run the new installer over the existing preview; preferences are retained. To verify the download, also download the [SHA-256 file](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256) and compare the values in PowerShell from the files' directory:
 
-   ```powershell
-   Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe
-   Get-Content .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256
-   ```
-
-3. Run the installer and follow its prompts. An existing preview can be upgraded in place; preferences are retained. The installer registers **Prism Tavern Preview** and creates the **ChatGPT + Prism** Start menu shortcut.
-4. Start or enable Prism as described below. In Codex, find **打开酒馆** under **Explore** and optionally pin it to the sidebar.
+```powershell
+Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe
+Get-Content .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256
+```
 
 ### Building from Source
 
@@ -76,9 +76,9 @@ Use `-Dotnet` or `-MakeNsis` to specify tool paths, or `-NodeArchive` for a loca
 
 ## Starting and Using Prism
 
-- **Enable from the normal ChatGPT shortcut:** open ChatGPT, then in Codex plugin management open **Prism Tavern Preview** and select **启用 Prism（必要时重启 ChatGPT）**. Prism connects to an available window or requests a normal quit and restart if needed; complete any ChatGPT quit confirmation.
-- **Start with effects enabled:** open **ChatGPT + Prism** from the Start menu. If ChatGPT is already open, the launcher connects when possible or requests a normal quit and restart.
+- **Start with effects enabled:** open **ChatGPT + Prism** from the Start menu after installing Prism.
 - **Adjust the appearance and companions:** open **打开酒馆** from Codex **Explore**, choose a theme and effects, then enter the stage to select companions or a lineup preset. Settings and lineup are stored locally.
+- **Enable from the normal ChatGPT shortcut:** open ChatGPT, then in Codex plugin management open **Prism Tavern Preview** and select **启用 Prism（必要时重启 ChatGPT）**. Prism connects to an available window or requests a normal quit and restart if needed; complete any ChatGPT quit confirmation.
 - **Turn off the current effects:** in the **Prism Tavern Preview** plugin details, select **关闭 Prism 效果**. This does not require restarting ChatGPT; enable Prism again to restore the effects.
 
 When using the normal ChatGPT shortcut, enable Prism again after fully quitting and reopening ChatGPT. Switching conversations or restoring a window from the tray during the same run retains the enabled state.
