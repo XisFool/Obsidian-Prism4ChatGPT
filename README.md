@@ -29,13 +29,29 @@
 
 ## 安装
 
-需要 Windows 11 x64 和微软商店版 ChatGPT。已安装 ChatGPT 的用户只需：
+### 安装前检查
+
+- Windows 11 x64。
+- 已安装微软商店版 ChatGPT x64，并在 Codex 模式使用（Chat、Work 模式尚未验证）。
+- 需要确认时可在 PowerShell 运行 `Get-AppxPackage -Name OpenAI.Codex | Select-Object Version, InstallLocation`。
+
+### 安装步骤
 
 1. [下载 Windows 安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe)。在发行页面请选择 `.exe` 安装包，不要选择源码压缩包。
-2. 运行安装包，按提示完成安装。程序会自动注册酒馆插件并创建 **ChatGPT + Prism** 快捷方式，无需手动导入插件。
-3. 从开始菜单打开 **ChatGPT + Prism**，背景、波纹和桌宠会自动加载。如果 ChatGPT 已打开，必要时按提示让它正常退出并重开。
+2. 运行安装包，按提示完成安装（可加 `/S` 静默安装）。程序会自动注册酒馆插件并创建 **ChatGPT + Prism** 快捷方式，无需手动导入插件。
+3. 从开始菜单打开 **ChatGPT + Prism**，背景、波纹和桌宠会自动加载。如果 ChatGPT 已打开且没有调试端口，Prism 会请求它正常退出并重开，请先保存草稿。
 
-升级时运行新安装包覆盖旧版即可，偏好会保留。[发行页面](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13)提供 SHA-256 校验文件。
+安装位置为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`。升级时运行新安装包覆盖旧版即可，偏好会保留。[发行页面](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13)提供 SHA-256 校验文件。
+
+如果安装中止，原因会写在 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows\install-error.txt`，处理办法见[常见问题](#常见问题)。
+
+## 快速上手
+
+1. 打开 **ChatGPT + Prism**，或在插件详情页点击 **启用 Prism**（见下文）。
+2. 在 Codex 左侧「探索」打开 **打开酒馆**。
+3. 选择主题、氛围光、波纹强度与触发方式、桌宠阵容，保存后立即生效。
+
+偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载都不会丢失。
 
 ## 使用
 
@@ -44,7 +60,17 @@
 - **关闭效果**：在插件详情页点击 **关闭 Prism 效果**，无需重启 ChatGPT。
 - **卸载**：在 Windows「已安装的应用」中卸载 **ChatGPT + Prism (Preview)**，然后退出并重新打开 ChatGPT。用户偏好会保留。
 
-如果酒馆设置可以保存但聊天区没有效果，请先启用 Prism；仍不生效时，完全退出 ChatGPT，再从开始菜单打开 **ChatGPT + Prism**。
+## 常见问题
+
+- **安装中止，提示「plugin marketplace list 步骤失败（退出码 1）」**：Codex 配置 `~/.codex/config.toml` 中留有指向已删除目录的 `[marketplaces.<名称>]` 注册。备份该文件后删除失效的那一段，再重新运行安装包。
+- **酒馆设置能保存，但聊天区没有效果**：先在插件详情页点击 **启用 Prism**；ChatGPT 窗口被最小化或隐藏时不会绘制，请把窗口切到前台。仍不生效时，完全退出 ChatGPT，再从开始菜单打开 **ChatGPT + Prism**。
+- **提示「检测到多个 ChatGPT 实例」**：关闭多余的 ChatGPT 窗口或进程后重试。
+- **提示「此次启用请求已过期」**：启用请求 8 秒内有效，请在前台 ChatGPT 的插件详情页重新点击。
+- **安装时提示 `Prism is still running. Close it and try again.`**：先退出 **ChatGPT + Prism**，或运行 `"%LOCALAPPDATA%\Programs\PrismChatGPTWindows\Prism.Windows.exe" --stop`。
+
+## 给 AI 助手
+
+仓库内的 [`skill/prism-chatgpt-setup/`](./skill/prism-chatgpt-setup/SKILL.md) 是一份 Agent Skill，说明如何把 Prism 安装进 ChatGPT、验证安装状态、排查故障并指导用户上手。AI 助手可以直接阅读该文件；需要自动加载时，把该目录复制到项目的 `.qoder/skills/` 或用户级 skills 目录。
 
 <a id="building-from-source"></a>
 
