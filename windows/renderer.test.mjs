@@ -440,6 +440,19 @@ test('isolated renderer paints behind native content and cleans up on each mount
     ...state, focusDefaultsRevision: undefined, ambientGlow: 100, rippleStrength: 'medium', pointerAura: true, targetFps: '180',
   })});`);
   await eventually(() => evaluate(`document.querySelector('[data-prism-windows-thread-footer]')?.id === 'footer-paint'`));
+  const hostScrollGeometry = await evaluate(`(() => {
+    const scroller = document.querySelector('.thread-scroll-container');
+    const transcript = document.querySelector('#transcript');
+    const footer = document.querySelector('#footer-paint');
+    scroller.scrollTop = 350;
+    return {
+      scrolled: scroller.scrollTop > 0,
+      firstIsTranscript: scroller.firstElementChild === transcript,
+      lastIsFooter: scroller.lastElementChild === footer,
+      firstBottomError: Math.round(scroller.firstElementChild.getBoundingClientRect().bottom - transcript.getBoundingClientRect().bottom),
+    };
+  })()`);
+  assert.deepEqual(hostScrollGeometry, { scrolled: true, firstIsTranscript: true, lastIsFooter: true, firstBottomError: 0 });
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#thread-page')).backgroundImage.includes('rgb(244, 247, 251)')`), true);
   assert.deepEqual(await evaluate(`Array.from(
     document.querySelectorAll('[data-prism-windows-top-band]'),

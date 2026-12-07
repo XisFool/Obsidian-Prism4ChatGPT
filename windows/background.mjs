@@ -452,7 +452,12 @@ export function createBackground() {
           Object.assign(layer.style, { position: fixed ? 'fixed' : 'absolute', inset: fixed ? 'auto' : '0', width: '', height: '' });
           surface.setAttribute(surfaceMarker, '');
           (document.head ?? document.documentElement).append(style);
-          surface.prepend(layer);
+          if (surface.matches('.thread-scroll-container') && surface.firstElementChild) {
+            // The host's virtualized list uses its first child to calculate scroll compensation.
+            surface.insertBefore(layer, surface.firstElementChild.nextSibling);
+          } else {
+            surface.prepend(layer);
+          }
           resize.observe(surface);
           if (placement?.layout) resize.observe(placement.layout);
         }
