@@ -17,6 +17,7 @@
 - 在 `prism-chatgpt-windows` 中执行 Git 操作，先用 `git rev-parse --show-toplevel` 核对仓库根目录。上一级工作区用于存放验收材料和构建暂存。
 - 保留工作区已有改动。使用 [从源码构建](docs/README.zh-CN.md#从源码构建) 或 [Building from Source](README.md#building-from-source) 中的入口实际运行受影响的构建或测试，原生插件能力须在真实 Windows 客户端验证并记录版本。
 - 涉及多文件、架构或接口时，先给出简短方案并等待用户确认。用 PowerShell 执行终端命令，临时文件放到上级工作区的 `ai_scratchpad/`，验证后清理。正式报告放到 `.agent_reports/`。
+- 在 Windows 上直接运行 `dotnet` 命令前，在启动它的 PowerShell 进程中设置 `$env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'`，防止 SDK 首次初始化时把临时全局工具目录写入用户 PATH。同一进程继续使用时，通过 `finally` 恢复原值。
 
 ## Windows 酒馆
 

@@ -8,8 +8,6 @@ $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 $version = (Get-Content -LiteralPath "$repo/plugins/prism/plugin.json" -Raw | ConvertFrom-Json).version
 $dotnetExe = (Get-Command $Dotnet -ErrorAction Stop).Source
-$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 
 function Invoke-Checked([string]$Command, [string[]]$Arguments) {
     & $Command @Arguments
@@ -24,7 +22,20 @@ try {
 } finally { Pop-Location }
 
 $locatorProject = "$repo/companion/windows/PrismLocator.csproj"
-Invoke-Checked $dotnetExe @('publish', $locatorProject, '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true')
+$previousAddGlobalToolsToPath = $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH
+$previousGenerateAspNetCertificate = $env:DOTNET_GENERATE_ASPNET_CERTIFICATE
+$previousTelemetryOptOut = $env:DOTNET_CLI_TELEMETRY_OPTOUT
+try {
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+    Invoke-Checked $dotnetExe @('publish', $locatorProject, '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true')
+}
+finally {
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = $previousAddGlobalToolsToPath
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = $previousGenerateAspNetCertificate
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = $previousTelemetryOptOut
+}
 $locator = "$repo/companion/windows/bin/Release/net10.0-windows/win-x64/publish"
 $dotnetRoot = Split-Path -Parent $dotnetExe
 $locatorNotices = Join-Path $locator 'licenses'

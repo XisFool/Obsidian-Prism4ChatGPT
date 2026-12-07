@@ -18,8 +18,6 @@ $output = Join-Path $destinationPath "Prism-for-ChatGPT-$version-win-x64.exe"
 
 if (Test-Path -LiteralPath $stagingPath) { throw 'Staging must be a new directory.' }
 New-Item -ItemType Directory -Path $destinationPath, $payload -Force | Out-Null
-$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 
 $plugin = Join-Path $repo 'plugins/prism'
 $esbuild = Join-Path $plugin 'node_modules/esbuild/lib/main.js'
@@ -33,10 +31,23 @@ $bundler = Join-Path $plugin 'node_modules/esbuild'
     $bundler (Join-Path $repo 'native/suite.mjs') $bundle
 if ($LASTEXITCODE) { throw "Prism UI bundle failed with exit code $LASTEXITCODE" }
 
-& $dotnetExe publish $project -c Release -r win-x64 --self-contained true --artifacts-path (Join-Path $stagingPath 'build') `
-    '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:EnableCompressionInSingleFile=true' `
-    "-p:PrismSuiteBundle=$bundle" --output $payload
-if ($LASTEXITCODE) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+$previousAddGlobalToolsToPath = $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH
+$previousGenerateAspNetCertificate = $env:DOTNET_GENERATE_ASPNET_CERTIFICATE
+$previousTelemetryOptOut = $env:DOTNET_CLI_TELEMETRY_OPTOUT
+try {
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+    & $dotnetExe publish $project -c Release -r win-x64 --self-contained true --artifacts-path (Join-Path $stagingPath 'build') `
+        '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:EnableCompressionInSingleFile=true' `
+        "-p:PrismSuiteBundle=$bundle" --output $payload
+    if ($LASTEXITCODE) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+}
+finally {
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = $previousAddGlobalToolsToPath
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = $previousGenerateAspNetCertificate
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = $previousTelemetryOptOut
+}
 
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $repo 'NOTICE'), (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $payload

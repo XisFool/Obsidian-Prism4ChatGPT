@@ -20,9 +20,6 @@ $output = Join-Path $destinationPath "Prism-for-ChatGPT-$preview-win-x64.exe"
 if (Test-Path -LiteralPath $stagingPath) { throw 'Staging must be a new directory.' }
 if (Test-Path -LiteralPath $output) { throw 'Choose an output directory without an existing build of this preview.' }
 New-Item -ItemType Directory -Path $destinationPath, $payload | Out-Null
-$env:DOTNET_CLI_HOME = Join-Path $stagingPath 'dotnet-home'
-$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 
 $nodeVersion = '24.23.0'
 $nodeName = "node-v$nodeVersion-win-x64"
@@ -83,10 +80,26 @@ $bundle = Join-Path $stagingPath 'renderer.js'
     $bundler (Join-Path $repo 'windows/renderer.mjs') $bundle
 if ($LASTEXITCODE) { throw "Prism renderer build failed with exit code $LASTEXITCODE" }
 
-& $dotnetExe publish $project -c Release -r win-x64 --self-contained true --artifacts-path (Join-Path $stagingPath 'build') `
-    '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:EnableCompressionInSingleFile=true' `
-    "-p:PrismWindowsBundle=$bundle" --output $payload
-if ($LASTEXITCODE) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+$previousDotnetCliHome = $env:DOTNET_CLI_HOME
+$previousAddGlobalToolsToPath = $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH
+$previousGenerateAspNetCertificate = $env:DOTNET_GENERATE_ASPNET_CERTIFICATE
+$previousTelemetryOptOut = $env:DOTNET_CLI_TELEMETRY_OPTOUT
+try {
+    $env:DOTNET_CLI_HOME = Join-Path $stagingPath 'dotnet-home'
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+    & $dotnetExe publish $project -c Release -r win-x64 --self-contained true --artifacts-path (Join-Path $stagingPath 'build') `
+        '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:EnableCompressionInSingleFile=true' `
+        "-p:PrismWindowsBundle=$bundle" --output $payload
+    if ($LASTEXITCODE) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+}
+finally {
+    $env:DOTNET_CLI_HOME = $previousDotnetCliHome
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = $previousAddGlobalToolsToPath
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = $previousGenerateAspNetCertificate
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = $previousTelemetryOptOut
+}
 
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $payload 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $repo 'NOTICE'), (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $payload
