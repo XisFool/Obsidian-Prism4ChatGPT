@@ -51,34 +51,48 @@ Choose companions using the characters, nameplates, or lineup presets in the Tav
 
 The preview supports Windows 11 x64 and requires the Microsoft Store version of ChatGPT. If ChatGPT is already installed, install Prism once:
 
+Before installing, confirm that Microsoft Store ChatGPT x64 is installed (package family `OpenAI.Codex_2p2nqsd0c76g0`) and that you use Codex mode; Chat and Work modes are unverified. To check, run `Get-AppxPackage -Name OpenAI.Codex | Select-Object Version, Architecture, InstallLocation` in PowerShell.
+
 1. [Download the installer](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe) from the [preview release](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13). On the release page, choose the `.exe` installer, not a source archive.
-2. Run the installer and follow its prompts. It automatically registers **Prism Tavern Preview** and adds **ChatGPT + Prism** to the Start menu; there is no separate plugin import.
+2. Run the installer and follow its prompts. It automatically registers **Prism Tavern Preview** and adds **ChatGPT + Prism** to the Start menu; there is no separate plugin import. `/S` installs silently, but a silent run shows no failure message — check the installer exit code and `install-error.txt` in the installation folder.
 3. Open **ChatGPT + Prism** from the Start menu. The background, ripples and selected companions load automatically. If ChatGPT is already open, Prism connects when possible; if it requests a normal quit and restart, complete any confirmation in ChatGPT.
 
-For an upgrade, run the new installer over the existing preview; preferences are retained. To verify the download, also download the [SHA-256 file](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256) and compare the values in PowerShell from the files' directory:
+The default installation folder is `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`; if you installed to a custom folder, the installer reuses the location recorded in Windows Installed apps. When installation stops while registering the plugin, the reason is written to `install-error.txt` in that folder. The file records only the failing step and its exit code, and it may be left over from an earlier failure — check its modification time first; an installer that aborts earlier (for example while Prism is still running) does not update it. See [Troubleshooting](#troubleshooting).
+
+For an upgrade, run the new installer over the existing preview; preferences are retained. If it reports that Codex already has another Prism Local marketplace or a Prism Tavern from another installation folder, remove the old Prism plugin or marketplace in ChatGPT plugin management and run the installer again. To verify the download, also download the [SHA-256 file](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256) and compare the values in PowerShell from the files' directory:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe
 Get-Content .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256
 ```
 
-### Building from Source
+`Get-FileHash` requires PowerShell 7; in Windows PowerShell 5.1 use `certutil -hashfile .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe SHA256`.
+
+## Quick Start
+
+1. Open **ChatGPT + Prism**, or select **启用 Prism（必要时重启 ChatGPT）** in the plugin details (see below).
+2. Open **打开酒馆** from Codex **Explore**.
+3. Adjust the theme (system / host colors / Deep Space Obsidian / Warm Charcoal / Daylight Crystal / Warm White Album), ambient brightness, ripple strength and trigger (click and typing / click only / typing only), cursor trail and glow, and the companion lineup; every change is saved and applied automatically.
+
+Preferences are stored at `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json` and survive upgrades and uninstalls. You do not need to open the Tavern if you keep the defaults.
+
+## Building from Source
 
 Requirements: PowerShell 7, the .NET 10 SDK, NSIS, and a working npm. The script downloads and verifies Node.js `24.23.0` x64 and bundles the runtime. Run from the repository root; the staging directory must not already exist:
 
 ```powershell
 ./scripts/Build-WindowsRelease.ps1 `
-  -Destination '../.agent_reports/prism-preview-build' `
-  -Staging '../ai_scratchpad/prism-preview-build'
+  -Destination '../ai_scratchpad/prism-preview-build' `
+  -Staging '../ai_scratchpad/prism-preview-staging'
 ```
 
-Use `-Dotnet` or `-MakeNsis` to specify tool paths, or `-NodeArchive` for a local archive matching the pinned checksum. The script produces an installer and SHA-256 file and includes corresponding source in the installer. Follow the installation steps above with the resulting installer.
+Use `-Dotnet` or `-MakeNsis` to specify tool paths, or `-NodeArchive` for a local archive matching the pinned checksum. The script produces an installer and SHA-256 file and includes corresponding source in the installer. The installer is a temporary artifact; clean it up after verification. Follow the installation steps above with the resulting installer.
 
 ## Starting and Using Prism
 
 - **Start with effects enabled:** open **ChatGPT + Prism** from the Start menu after installing Prism.
 - **Adjust the appearance and companions:** open **打开酒馆** from Codex **Explore**, choose a theme and effects, then enter the stage to select companions or a lineup preset. Settings and lineup are stored locally.
-- **Enable from the normal ChatGPT shortcut:** open ChatGPT, then in Codex plugin management open **Prism Tavern Preview** and select **启用 Prism（必要时重启 ChatGPT）**. Prism connects to an available window or requests a normal quit and restart if needed; complete any ChatGPT quit confirmation.
+- **Enable from the normal ChatGPT shortcut:** open ChatGPT, then in Codex plugin management open **Prism Tavern Preview** and select **启用 Prism（必要时重启 ChatGPT）**. Prism connects to an available window or requests a normal quit and restart if needed; complete any ChatGPT quit confirmation. The hand-off takes only a few seconds, so keep the main ChatGPT window in the foreground while it runs.
 - **Turn off the current effects:** in the **Prism Tavern Preview** plugin details, select **关闭 Prism 效果**. This does not require restarting ChatGPT; enable Prism again to restore the effects.
 
 When using the normal ChatGPT shortcut, enable Prism again after fully quitting and reopening ChatGPT. Switching conversations or restoring a window from the tray during the same run retains the enabled state.
@@ -93,7 +107,20 @@ When using the normal ChatGPT shortcut, enable Prism again after fully quitting 
 
 ## Disable and Uninstall
 
-To temporarily disable the effects, use **关闭 Prism 效果** in the plugin details. To uninstall, select **ChatGPT + Prism (Preview)** in Windows Installed apps, then exit and reopen ChatGPT. Preferences are retained. If an old **Prism Tavern** remains in the plugin list, remove it in plugin management; this Windows preview uses **Prism Tavern Preview**.
+To temporarily disable the effects, use **关闭 Prism 效果** in the plugin details. To uninstall, select **ChatGPT + Prism (Preview)** in Windows Installed apps, then exit and reopen ChatGPT. Preferences are retained. If an old **Prism Tavern** remains in the plugin list, remove it in plugin management; this Windows preview uses **Prism Tavern Preview**. If uninstalling reports `Could not remove Prism Tavern or the launcher.`, the uninstaller aborts and keeps every file; fix the plugin marketplace list first (see [Troubleshooting](#troubleshooting)), then uninstall again.
+
+## Troubleshooting
+
+- **Installation stops and `install-error.txt` reports that the `plugin marketplace list` step failed (exit code 1):** the `codex plugin marketplace list` command the installer depends on returned non-zero under your Codex configuration, and the installer does not record that command's own error. Run `plugin marketplace list --json` once with the Store-bundled `codex.exe` and read the full error; if it points at a registered marketplace folder that no longer exists, back up `config.toml` (`%USERPROFILE%\.codex` by default, or `CODEX_HOME` when set), delete that stale registration, and run the installer again. Do not edit the configuration before the cause is confirmed.
+- **The Tavern saves settings but no effects appear:** select **启用 Prism（必要时重启 ChatGPT）** in the plugin details; effects are not painted while the ChatGPT window is minimized or hidden, so bring it to the foreground. If that does not help, fully exit ChatGPT and reopen it with **ChatGPT + Prism**.
+- **"Multiple ChatGPT instances detected":** close the extra ChatGPT windows or processes and retry.
+- **"This enable request has expired", or a prompt to click again in the foreground ChatGPT plugin details:** the hand-off takes only a few seconds and the main ChatGPT window must stay in the foreground and visible; click again without switching away.
+- **`Prism is still running. Close it and try again.`:** fully exit **ChatGPT + Prism** (confirm that no `Prism.Windows.exe` process remains), then run the installer again.
+- **"ChatGPT has not exited yet", or "ChatGPT was reopened through another entry point":** complete the quit confirmation in ChatGPT, or reopen it from the **ChatGPT + Prism** entry point.
+
+## For AI Assistants
+
+[`skill/prism-chatgpt-setup/`](../skill/prism-chatgpt-setup/SKILL.md) in this repository is an Agent Skill describing how to install Prism into ChatGPT, verify the installation, troubleshoot failures, and walk a user through the first steps. An assistant can read that file directly; to load it automatically, copy the folder into the skills directory of the assistant you use (the location differs between tools — check its documentation).
 
 ## Credits and License
 
