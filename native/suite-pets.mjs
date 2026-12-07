@@ -14,7 +14,8 @@ const petStyle = `
 .ag-v2-mascot-actor::after { content:""; position:absolute; left:calc(50% - 22px); bottom:4px;
   width:44px; height:7px; background:radial-gradient(ellipse,#10152360,transparent 71%) }
 .ag-v2-mascot-canvas { position:relative; z-index:1; width:96px; height:84px; display:block; image-rendering:pixelated }
-.ag-v2-mini-pile { position:absolute; left:12px; bottom:1px; height:32px; display:none; align-items:flex-end; z-index:20 }
+/* Mini sprites leave 10px transparent below their feet; align them with the main 3px ground inset. */
+.ag-v2-mini-pile { position:absolute; left:12px; bottom:-7px; height:32px; display:none; align-items:flex-end; z-index:20 }
 .ag-v2-mini-crab-canvas { position:absolute; left:0; bottom:0; width:40px; height:32px;
   image-rendering:pixelated; transition:transform 160ms ease-out }
 :host([data-quiet]) *, .stage [data-direct="1"] { transition:none }

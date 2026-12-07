@@ -4,7 +4,7 @@
 
 Themes, ambient light, ripples, and pixel companions for ChatGPT on Windows.
 
-![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Version: 0.2.0-preview.11](https://img.shields.io/badge/version-0.2.0--preview.11-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](./NOTICE)
+![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Source build: 0.2.0-preview.13](https://img.shields.io/badge/source%20build-0.2.0--preview.13-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](./NOTICE)
 
 English (Current) | [简体中文](./docs/README.zh-CN.md)
 
@@ -47,20 +47,24 @@ Choose companions using the characters, nameplates, or lineup presets in the Tav
 
 ### GitHub Releases Installer
 
-There are currently no published releases. When a Windows x64 installer is available on [GitHub Releases](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases), download `Prism-for-ChatGPT-<version>-win-x64.exe` and its `.sha256` file. Until then, use the source build below or an existing local preview installer.
+There are currently no published releases. Until an installer is available on [GitHub Releases](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases), build it from source as described below or use an existing local preview installer. The installer sets up the launcher and local Tavern plugin for the current Windows user; importing the plugin alone does not install the chat effects.
 
-Before running an installer, compare its hash with the value in the accompanying checksum file:
+To install or upgrade:
 
-```powershell
-Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-<version>-win-x64.exe
-Get-Content .\Prism-for-ChatGPT-<version>-win-x64.exe.sha256
-```
+1. Install the Microsoft Store version of ChatGPT, then obtain the Windows x64 installer and its `.sha256` file.
+2. In PowerShell, run the following from the directory containing the files, replacing the example filename if needed. Confirm that both SHA-256 values match:
 
-Replace `<version>` with the actual version and confirm that the hash values match. Install the Microsoft Store version of ChatGPT and run the installer; an existing preview can be upgraded in place. Open **ChatGPT + Prism** from the Start menu. If ChatGPT is already open, Prism connects when possible. Otherwise it requests a normal quit and reopens ChatGPT automatically. Complete any quit confirmation that ChatGPT displays. In Codex, open **Explore** on the left, find **打开酒馆**, and optionally pin it to the sidebar. Open it to choose companions and switch between the stage and appearance settings.
+   ```powershell
+   Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe
+   Get-Content .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256
+   ```
+
+3. Run the installer and follow its prompts. An existing preview can be upgraded in place; preferences are retained. The installer registers **Prism Tavern Preview** and creates the **ChatGPT + Prism** Start menu shortcut.
+4. Start or enable Prism as described below. In Codex, find **打开酒馆** under **Explore** and optionally pin it to the sidebar.
 
 ### Building from Source
 
-Requirements: PowerShell, the .NET 10 SDK, NSIS, and a working npm. The script downloads and verifies Node.js `24.23.0` x64 and bundles the runtime. Run from the repository root; the staging directory must not already exist:
+Requirements: PowerShell 7, the .NET 10 SDK, NSIS, and a working npm. The script downloads and verifies Node.js `24.23.0` x64 and bundles the runtime. Run from the repository root; the staging directory must not already exist:
 
 ```powershell
 ./scripts/Build-WindowsRelease.ps1 `
@@ -70,17 +74,26 @@ Requirements: PowerShell, the .NET 10 SDK, NSIS, and a working npm. The script d
 
 Use `-Dotnet` or `-MakeNsis` to specify tool paths, or `-NodeArchive` for a local archive matching the pinned checksum. The script produces an installer and SHA-256 file and includes corresponding source in the installer. Follow the installation steps above with the resulting installer.
 
+## Starting and Using Prism
+
+- **Enable from the normal ChatGPT shortcut:** open ChatGPT, then in Codex plugin management open **Prism Tavern Preview** and select **启用 Prism（必要时重启 ChatGPT）**. Prism connects to an available window or requests a normal quit and restart if needed; complete any ChatGPT quit confirmation.
+- **Start with effects enabled:** open **ChatGPT + Prism** from the Start menu. If ChatGPT is already open, the launcher connects when possible or requests a normal quit and restart.
+- **Adjust the appearance and companions:** open **打开酒馆** from Codex **Explore**, choose a theme and effects, then enter the stage to select companions or a lineup preset. Settings and lineup are stored locally.
+- **Turn off the current effects:** in the **Prism Tavern Preview** plugin details, select **关闭 Prism 效果**. This does not require restarting ChatGPT; enable Prism again to restore the effects.
+
+When using the normal ChatGPT shortcut, enable Prism again after fully quitting and reopening ChatGPT. Switching conversations or restoring a window from the tray during the same run retains the enabled state.
+
 ## Compatibility and Limitations
 
-- Windows 11 x64 and Microsoft Store ChatGPT `26.1123.13983.0` were tested in Codex, including launcher, background, ordinary typing and click ripples, and companions. Store `26.1201.5006.0` was subsequently checked for Tavern entry, layout, and native settings; this does not establish full effects compatibility on that version. Other versions and Chat or Work modes remain unverified.
-- **ChatGPT + Prism** starts the Store client and mounts the chat effects through a local loopback connection. The launcher must remain running. The ordinary ChatGPT shortcut can still open the Tavern but uses the native chat appearance.
+- Windows 11 x64 and Microsoft Store ChatGPT `26.1123.13983.0` were tested in Codex, including launcher, background, ordinary typing and click ripples, and companions. Store `26.1201.5006.0` was also tested for on-demand enablement, restart, background and companions. Other versions and Chat or Work modes remain unverified.
+- Prism mounts chat effects through a local loopback connection while its launcher is running.
 - **Prism Tavern Preview** provides the stage and appearance settings as an MCP App; plugin details also expose native settings. Preferences are stored at `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`.
-- If the Tavern saves settings but effects are absent, fully exit ChatGPT and restart with **ChatGPT + Prism**. Ripples after committing text with a Chinese input method have not been confirmed.
+- If the Tavern saves settings but effects are absent, enable Prism as described above. If needed, fully exit ChatGPT and restart with **ChatGPT + Prism**. Ripples after committing text with a Chinese input method have not been confirmed.
 - The input-area vial and historical 0.1.x prototypes are outside this preview's documented feature set.
 
 ## Disable and Uninstall
 
-To temporarily disable the effects, exit ChatGPT from the tray and reopen it using the ordinary **ChatGPT** shortcut. To uninstall, select **ChatGPT + Prism (Preview)** in Windows Installed apps, then exit and reopen ChatGPT. Preferences are retained. If an old **Prism Tavern** remains in the plugin list, remove it in plugin management; this Windows preview uses **Prism Tavern Preview**.
+To temporarily disable the effects, use **关闭 Prism 效果** in the plugin details. To uninstall, select **ChatGPT + Prism (Preview)** in Windows Installed apps, then exit and reopen ChatGPT. Preferences are retained. If an old **Prism Tavern** remains in the plugin list, remove it in plugin management; this Windows preview uses **Prism Tavern Preview**.
 
 ## Credits and License
 

@@ -4,7 +4,7 @@
 
 为 Windows 版 ChatGPT 带来主题、氛围光、波纹和像素桌宠。
 
-![发行状态：预览](https://img.shields.io/badge/release-preview-blue) ![版本：0.2.0-preview.11](https://img.shields.io/badge/version-0.2.0--preview.11-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](../LICENSE) [![署名：NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](../NOTICE)
+![发行状态：预览](https://img.shields.io/badge/release-preview-blue) ![源码构建：0.2.0-preview.13](https://img.shields.io/badge/source%20build-0.2.0--preview.13-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](../LICENSE) [![署名：NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](../NOTICE)
 
 [English](../README.md) | 简体中文 (当前)
 
@@ -47,20 +47,24 @@
 
 ### GitHub Releases 安装包
 
-目前尚无已发布的发行包。Windows x64 安装包发布到 [GitHub Releases](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases) 后，下载 `Prism-for-ChatGPT-<version>-win-x64.exe` 及对应 `.sha256` 文件。在此之前可从源码构建，或使用已有的本地预览安装包。
+目前尚无已发布的发行包。在 [GitHub Releases](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases) 提供安装包之前，可按下方说明从源码构建，或使用已有的本地预览安装包。安装程序会为当前 Windows 用户配置启动器和本地酒馆插件；仅导入插件不能安装聊天区效果。
 
-运行安装包前，用以下命令比较安装包哈希与校验文件中的值：
+安装或升级步骤：
 
-```powershell
-Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-<version>-win-x64.exe
-Get-Content .\Prism-for-ChatGPT-<version>-win-x64.exe.sha256
-```
+1. 安装微软商店版 ChatGPT，准备 Windows x64 安装程序及对应 `.sha256` 文件。
+2. 在这两个文件所在目录打开 PowerShell，运行以下命令；如果文件版本不同，请替换示例中的文件名，并确认两个 SHA-256 值一致：
 
-将 `<version>` 替换为实际版本，并确认两者一致。安装微软商店版 ChatGPT 后运行安装程序；已有预览版可覆盖升级。从开始菜单打开 **ChatGPT + Prism**。如果 ChatGPT 已打开，Prism 会优先连接当前窗口，必要时请求正常退出并自动重开。若 ChatGPT 显示退出确认，请在客户端内处理。在 Codex 左侧「探索」找到 **打开酒馆**，可将其固定到侧边栏。打开酒馆后即可选择桌宠并在舞台和外观设置之间切换。
+   ```powershell
+   Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe
+   Get-Content .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256
+   ```
+
+3. 运行安装程序并按提示完成安装。已有预览版可覆盖升级，偏好会保留。安装程序会注册 **Prism Tavern Preview**，并在开始菜单创建 **ChatGPT + Prism** 快捷方式。
+4. 按下方[启动和使用](#启动和使用)启用效果；在 Codex 左侧「探索」找到 **打开酒馆**，也可将其固定到侧边栏。
 
 ### 从源码构建
 
-需要 PowerShell、.NET 10 SDK、NSIS 和可用的 npm。脚本会下载并校验 Node.js `24.23.0` x64，并将运行环境打包。以下命令从仓库根目录执行；暂存目录必须尚不存在：
+需要 PowerShell 7、.NET 10 SDK、NSIS 和可用的 npm。脚本会下载并校验 Node.js `24.23.0` x64，并将运行环境打包。以下命令从仓库根目录执行；暂存目录必须尚不存在：
 
 ```powershell
 ./scripts/Build-WindowsRelease.ps1 `
@@ -70,17 +74,27 @@ Get-Content .\Prism-for-ChatGPT-<version>-win-x64.exe.sha256
 
 可用 `-Dotnet`、`-MakeNsis` 指定工具路径，或用 `-NodeArchive` 指定符合固定校验值的本地压缩包。脚本生成安装程序和 SHA-256 校验文件，安装包内包含对应源码。使用生成的安装包按上述步骤安装。
 
+## 启动和使用
+
+从 `0.2.0-preview.12` 起，可以按需要选择启动入口。
+
+- **平时用原来的 ChatGPT 图标，想用效果时再启用。** 打开 ChatGPT 后，在 Codex 的插件管理中打开 **Prism Tavern Preview** 详情页，点击一次 **启用 Prism（必要时重启 ChatGPT）**。窗口已有可用连接时，Prism 直接挂载。普通启动的窗口需要时会正常退出并自动重开一次。若 ChatGPT 显示退出确认，请在客户端内处理。
+- **每次都想带着 Prism 启动。** 从开始菜单打开 **ChatGPT + Prism**。这个快捷方式会启动 ChatGPT 并自动挂载 Prism。如果 ChatGPT 已经打开，启动器会优先尝试连接当前窗口，必要时请求正常退出并自动重开。
+
+使用原图标时，**每次完全退出 ChatGPT 后重新打开，想用 Prism 就再启用一次**。同一次运行期间，切换会话或从托盘恢复窗口会沿用已经启用的状态。偏好和桌宠阵容保存在本机，下次启用时会继续使用。Prism 按需运行，ChatGPT 完全退出后随之结束。
+
+在 Codex 左侧「探索」打开 **打开酒馆**，可选择配色、调整光效，并进入选角舞台选择桌宠或阵容预设。要关闭当前窗口的效果，在 **Prism Tavern Preview** 插件详情页点击 **关闭 Prism 效果**，无需重启 ChatGPT；需要恢复时再次启用 Prism。
+
 ## 兼容性与限制
 
-- 已在 Windows 11 x64、微软商店版 ChatGPT `26.1123.13983.0` 的 Codex 环境验证启动器、背景、普通打字与点击波纹和桌宠。之后在 Store `26.1201.5006.0` 复验了酒馆入口、布局和原生设置；这不代表该版本的全部聊天效果均已验证。其他版本及 Chat、Work 模式尚未验证。
-- **ChatGPT + Prism** 启动商店版客户端，并通过本机回环连接挂载聊天区效果；启动器需持续运行。普通 ChatGPT 入口仍可打开酒馆，但聊天区使用原生外观。
+- 已在 Windows 11 x64、微软商店版 ChatGPT `26.1123.13983.0` 的 Codex 环境验证启动器、背景、普通打字与点击波纹和桌宠。在 Store `26.1201.5006.0` 的 Codex 中，已实测从原图标启动、在插件详情页按需启用、自动重开、挂载背景与波纹层和桌宠，以及完全退出后的进程和监听清理。其他版本及 Chat、Work 模式尚未验证。
 - **Prism Tavern Preview** 通过 MCP App 提供舞台与外观设置，插件详情页也提供原生设置。偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`。
-- 如果酒馆可以保存设置但聊天区没有效果，请完全退出 ChatGPT，再通过 **ChatGPT + Prism** 重新启动。中文输入法上屏后的波纹尚未确认。
+- 如果酒馆可以保存设置但聊天区没有效果，请按[启动和使用](#启动和使用)为当前窗口启用 Prism。若仍无效果，请完全退出 ChatGPT，再通过 **ChatGPT + Prism** 重新启动。中文输入法上屏后的波纹尚未确认。
 - 输入区试管及历史 0.1.x 原型不属于本预览的功能介绍范围。
 
 ## 停用与卸载
 
-临时停用时，从托盘退出 ChatGPT，再使用原来的 **ChatGPT** 入口打开。卸载时，在 Windows「已安装的应用」中选择 **ChatGPT + Prism (Preview)**，然后退出并重新打开 ChatGPT；用户偏好会保留。如果插件列表中仍有旧版 **Prism Tavern**，可在插件管理中卸载；Windows 预览版使用 **Prism Tavern Preview**。
+临时停用时，在插件详情页点击 **关闭 Prism 效果**。卸载时，在 Windows「已安装的应用」中选择 **ChatGPT + Prism (Preview)**，然后退出并重新打开 ChatGPT；用户偏好会保留。如果插件列表中仍有旧版 **Prism Tavern**，可在插件管理中卸载；Windows 预览版使用 **Prism Tavern Preview**。
 
 ## 来源与许可
 

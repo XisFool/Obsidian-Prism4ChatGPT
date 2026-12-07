@@ -87,8 +87,9 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
     rippleTrigger: '点击与打字',
     targetFps: '60',
   });
-  assert.deepEqual(nativeSettings.layout[0].items.slice(0, 2), [
+  assert.deepEqual(nativeSettings.layout[0].items.slice(0, 3), [
     { kind: 'tool', tool: 'enable_prism' },
+    { kind: 'tool', tool: 'disable_prism' },
     { kind: 'tool', tool: 'open_prism_tavern' },
   ]);
   const { tools } = await first.listTools();
@@ -101,6 +102,15 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
   const uninstalled = await first.callTool({ name: enable.name, arguments: {} });
   assert.equal(uninstalled.isError, true);
   assert.deepEqual(uninstalled.structuredContent, { status: 'install-unavailable' });
+  const disable = tools.find(tool => tool.name === 'disable_prism');
+  assert.equal(disable.title, '关闭 Prism 效果');
+  assert.deepEqual(disable.inputSchema.properties, {});
+  assert.deepEqual(disable._meta.ui, { visibility: ['app'] });
+  const invalidStop = await first.callTool({ name: disable.name, arguments: { executable: 'other.exe' } });
+  assert.equal(invalidStop.isError, true);
+  const unavailableStop = await first.callTool({ name: disable.name, arguments: {} });
+  assert.equal(unavailableStop.isError, true);
+  assert.deepEqual(unavailableStop.structuredContent, { status: 'install-unavailable' });
   const nativeUpdate = tools.find(tool => tool.name === settings.updateTool);
   assert.deepEqual(nativeUpdate.outputSchema.required, ['values']);
   const tavern = tools.find(tool => tool.name === 'open_prism_tavern');

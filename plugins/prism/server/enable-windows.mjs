@@ -58,6 +58,22 @@ async function receiptAt(path) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 
+export async function disableWindows(dist, signal) {
+  let installation;
+  try { installation = await installedLauncher(normalize(dist), signal); }
+  catch { return { status: 'install-unavailable', text: installError }; }
+
+  try {
+    signal.throwIfAborted();
+    await run(installation.launcher, ['--stop'], {
+      windowsHide: true, timeout: 20000, maxBuffer: 4096, signal,
+    });
+    return { status: 'stopped', text: 'Prism 效果已关闭，ChatGPT 无需重启。' };
+  } catch {
+    return { status: 'stop-failed', text: 'Prism 未能关闭，请重试。' };
+  }
+}
+
 export async function enableWindows(dist, signal) {
   let installation;
   try { installation = await installedLauncher(normalize(dist), signal); }
