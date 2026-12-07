@@ -3,10 +3,8 @@ import ripple from '../vendor/prism/ripple-core.js';
 const surfaceMarker = 'data-prism-windows-background';
 const topMarker = 'data-prism-windows-top-band';
 const footerMarker = 'data-prism-windows-thread-footer';
-const transcriptMarker = 'data-prism-windows-transcript';
 const baseColor = '--prism-windows-base';
 const topHeight = '--prism-windows-top-height';
-const fadeStart = '--prism-windows-fade-start';
 const blockedClick = 'button, a, input, select, textarea, label, [contenteditable], aside, summary, code, li, [role="button"], [role="menuitem"], [role="dialog"], [role="menu"], [role="listbox"], [role="tab"], [role="switch"], [data-prism-native-pets]';
 const { cellWidth, cellHeight } = ripple.RIPPLE;
 const darkGlowScales = { narrow: 0.72, standard: 1, wide: 1.28 };
@@ -56,9 +54,6 @@ export function createBackground() {
     [${footerMarker}] > [aria-hidden="true"].absolute.pointer-events-none:is(.bg-surface, .from-surface) {
       background: transparent !important;
     }
-    [${transcriptMarker}] {
-      mask-image: linear-gradient(to bottom, black var(${fadeStart}), transparent calc(var(${fadeStart}) + 28px));
-    }
   `;
   const layer = document.createElement('div');
   layer.dataset.prismWindowsRipples = '';
@@ -74,7 +69,7 @@ export function createBackground() {
   const { signal } = events;
   let surface, placement, state, canvas, field, waves, horizonCanvas, horizon, palette, paint, pointerState;
   let topBands = new Map();
-  let threadFooter, transcript;
+  let threadFooter;
   let columns = 0, rows = 0, density = 0, frame = 0, lastFrame = 0, waveUntil = 0, lastInput = -Infinity, lastSkim = -Infinity;
   let force2d = false, horizon2d = false, quiet, sleepDirty = false, fixed = false, paletteKey = '';
   let composingInput, lastPointer;
@@ -127,30 +122,16 @@ export function createBackground() {
     topBands = next;
   }
 
-  function positionTranscriptFade() {
-    if (!transcript?.isConnected || !threadFooter?.isConnected) return;
-    const offset = threadFooter.getBoundingClientRect().top - transcript.getBoundingClientRect().top;
-    transcript.style.setProperty(fadeStart, `${Math.max(0, Math.round(offset))}px`);
-  }
-
-  function updateThread(enabled) {
+  function updateThreadFooter(enabled) {
     const contents = enabled && surface.matches('.thread-scroll-container') ? [...surface.children] : [];
     const footer = placement?.composer.closest('[data-thread-scroll-footer]');
     const column = contents.find(node => node.querySelector('[data-thread-user-message-navigation-content]'));
     const backdrop = column && footer?.querySelector('[data-thread-composer-backdrop]') &&
       contents.find(node => node.contains(footer) && node !== column);
     if (threadFooter && threadFooter !== backdrop) threadFooter.removeAttribute(footerMarker);
-    if (transcript && (!backdrop || transcript !== column)) {
-      transcript.removeAttribute(transcriptMarker);
-      transcript.style.removeProperty(fadeStart);
-    }
     threadFooter = backdrop || null;
-    transcript = backdrop ? column : null;
-    if (transcript) {
-      positionTranscriptFade();
-      threadFooter.setAttribute(footerMarker, '');
-      transcript.setAttribute(transcriptMarker, '');
-    }
+    // Let the background show through the footer without masking the host's scroll column.
+    if (threadFooter && !threadFooter.hasAttribute(footerMarker)) threadFooter.setAttribute(footerMarker, '');
   }
 
   function disposeField() {
@@ -234,7 +215,7 @@ export function createBackground() {
     const nextPaint = dark ? theme.dark : theme.light;
     const themed = state.theme !== 'host';
     updateTopBand(themed ? nextPaint.base : null, box);
-    updateThread(themed);
+    updateThreadFooter(themed);
     const card = placement?.layout.getBoundingClientRect();
     const x = Math.round(card ? card.left + card.width / 2 - box.left : box.width / 2);
     const height = Math.round(Math.min(box.height * 0.32, Math.max(140, card ? box.bottom - card.top + 65 : 190)));
@@ -416,8 +397,7 @@ export function createBackground() {
 
   const resize = new ResizeObserver(refresh);
   window.addEventListener('scroll', event => {
-    if (event.target === surface && transcript) positionTranscriptFade();
-    else if (fixed) refresh();
+    if (fixed && surface && event.target !== surface && event.target.contains?.(surface)) refresh();
   }, { capture: true, passive: true, signal });
   window.addEventListener('pointermove', move, { capture: true, passive: true, signal });
   window.addEventListener('pointerdown', click, { capture: true, passive: true, signal });
@@ -448,7 +428,7 @@ export function createBackground() {
     layer.remove();
     style.remove();
     updateTopBand(null);
-    updateThread(false);
+    updateThreadFooter(false);
     surface?.removeAttribute(surfaceMarker);
     surface = null;
   }

@@ -52,7 +52,7 @@ export function createPets() {
   function park() {
     if (!sleeping) rig?.park();
     sleeping = true;
-    perch.hidden = true;
+    if (!perch.hidden) perch.hidden = true;
   }
 
   function floatingLayer() {

@@ -374,6 +374,17 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await screenshot('fixture-conversation');
   await evaluate(`globalThis.savedComposer = document.querySelector('#composer'); savedComposer.remove(); true;`);
   await eventually(() => evaluate(`document.querySelector('[data-prism-native-pets]').hidden`));
+  assert.equal(await evaluate(`new Promise(resolve => {
+    const perch = document.querySelector('[data-prism-native-pets]');
+    let writes = 0;
+    const observer = new MutationObserver(records => { writes += records.length; });
+    observer.observe(perch, { attributes: true, attributeFilter: ['hidden'] });
+    PrismWindowsBundle.mount().refresh(null);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      observer.disconnect();
+      resolve(writes);
+    }));
+  })`), 0);
   await evaluate(`document.querySelector('main').append(savedComposer); true;`);
   await eventually(() => evaluate(`!document.querySelector('[data-prism-native-pets]').hidden`));
   await evaluate(`Object.defineProperty(document, 'hidden', { configurable:true, value:true }); document.dispatchEvent(new Event('visibilitychange')); true;`);
@@ -435,15 +446,34 @@ test('isolated renderer paints behind native content and cleans up on each mount
     e => e.style.getPropertyValue('--prism-windows-top-height'),
   )`), ['52px', '52px', '44px']);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-app-shell-main-surface]')).backgroundImage.includes('rgb(244, 247, 251)')`), true);
+  const footerPaint = `getComputedStyle(document.querySelector('#footer-paint')).backgroundImage`;
+  assert.equal(await evaluate(footerPaint), 'none');
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint')).backgroundColor`), 'rgba(0, 0, 0, 0)');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::before').backgroundImage`), 'none');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::after').backgroundColor`), 'rgba(0, 0, 0, 0)');
   assert.equal(await evaluate(`getComputedStyle(${layer}.firstElementChild).opacity`), '0.35');
-  const fade = `document.querySelector('#transcript').style.getPropertyValue('--prism-windows-fade-start')`;
-  const beforeScroll = await evaluate(fade);
-  await evaluate(`document.querySelector('.thread-scroll-container').scrollTop = 150; true;`);
-  await eventually(() => evaluate(`${fade} !== ${JSON.stringify(beforeScroll)}`));
+  const duringReply = await evaluate(`new Promise(resolve => {
+    const scroller = document.querySelector('.thread-scroll-container');
+    const transcript = document.querySelector('#transcript');
+    scroller.scrollTop = 150;
+    const height = scroller.scrollHeight;
+    transcript.insertAdjacentHTML('beforeend', '<p style="height:1800px">新回复</p>');
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve({
+      position: scroller.scrollTop,
+      grew: scroller.scrollHeight > height,
+      mask: getComputedStyle(transcript).maskImage,
+      inlineStyle: transcript.getAttribute('style'),
+    })));
+  })`);
+  assert.deepEqual(duringReply, { position: 150, grew: true, mask: 'none', inlineStyle: null });
+  await evaluate(`document.documentElement.classList.add('dark'); true;`);
+  await eventually(() => evaluate(`getComputedStyle(${layer}).backgroundColor === 'rgb(14, 14, 17)'`));
+  assert.equal(await evaluate(footerPaint), 'none');
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint')).backgroundColor`), 'rgba(0, 0, 0, 0)');
+  await evaluate(`document.documentElement.classList.remove('dark'); true;`);
   await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({ ...state, theme: 'host' })});`);
-  await eventually(() => evaluate(`!document.querySelector('[data-prism-windows-top-band],[data-prism-windows-thread-footer],[data-prism-windows-transcript]')`));
+  await eventually(() => evaluate(`!document.querySelector('[data-prism-windows-top-band],[data-prism-windows-thread-footer]')`));
+  assert.equal(await evaluate(footerPaint), 'none');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-app-shell-main-surface]')).backgroundImage`), 'none');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::after').backgroundColor`), 'rgb(255, 255, 255)');
 
