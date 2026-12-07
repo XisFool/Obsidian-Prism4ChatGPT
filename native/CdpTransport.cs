@@ -13,17 +13,17 @@ internal static class CdpTransport
         while (!host.Exited && elapsed.Elapsed < TimeSpan.FromSeconds(30))
         {
             stop.ThrowIfCancellationRequested();
-            if (host.VerifyProcess())
-            {
-                int? port = host.EndpointFile is { } file
-                    ? ReadPortFile(file)
-                    : TcpListenerOwner.SingleLoopbackPort(host.Pid);
-                if (port is > 0 and <= 65535 && TcpListenerOwner.IsLoopbackOnly(port.Value, host.Pid))
-                    return port.Value;
-            }
+            if (PrivatePort(host) is int port) return port;
             await Task.Delay(250, stop);
         }
-        throw new HostException("Prism could not verify a private loopback debugging listener on the ChatGPT instance it started. Close that window and reopen ChatGPT normally to continue without Prism.");
+        throw new HostException("Prism 无法连接 ChatGPT 的本机调试端口。请完全退出 ChatGPT，再打开 ChatGPT + Prism。");
+    }
+
+    public static int? PrivatePort(LocalHost host)
+    {
+        if (!host.VerifyProcess()) return null;
+        int? port = host.EndpointFile is { } file ? ReadPortFile(file) : TcpListenerOwner.SingleLoopbackPort(host.Pid);
+        return port is > 0 and <= 65535 && TcpListenerOwner.IsLoopbackOnly(port.Value, host.Pid) ? port : null;
     }
 
     private static int? ReadPortFile(string path)
@@ -69,8 +69,8 @@ internal static class CdpTransport
         private readonly byte[] buffer = new byte[8192];
         private int requestId;
 
-        public async Task<JsonElement> EvaluateAsync(string expression) => Value(await RequestAsync("Runtime.evaluate",
-            new { expression, returnByValue = true, silent = true }));
+        public async Task<JsonElement> EvaluateAsync(string expression, CancellationToken stop = default) => Value(await RequestAsync("Runtime.evaluate",
+            new { expression, returnByValue = true, silent = true }, stop));
 
         public async Task<string?> EvaluateHandleAsync(string expression)
         {
@@ -89,9 +89,10 @@ internal static class CdpTransport
         private static JsonElement Value(JsonElement remote) =>
             remote.ValueKind == JsonValueKind.Object && remote.TryGetProperty("value", out var value) ? value : default;
 
-        private async Task<JsonElement> RequestAsync(string method, object parameters)
+        private async Task<JsonElement> RequestAsync(string method, object parameters, CancellationToken stop = default)
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
             int id = ++requestId;
             byte[] request = JsonSerializer.SerializeToUtf8Bytes(new { id, method, @params = parameters }, Json);
             await socket.SendAsync(request.AsMemory(), WebSocketMessageType.Text, true, timeout.Token);
