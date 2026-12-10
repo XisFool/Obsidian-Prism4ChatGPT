@@ -55,7 +55,7 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 2. 在 Codex 左侧「探索」打开 **打开酒馆**。
 3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，酒馆会显示保存状态。
 
-使用当前源码构建的 `0.2.0-preview.14` 时，向用户说明酒馆「外观与波纹」中的全局明暗联动。深空黑曜和暖炭玄岩切换 ChatGPT 深色，白昼冷晶和暖白画册切换浅色。宿主原色使用 ChatGPT 底色并恢复第一次联动前的颜色模式，包括「系统」，连续换挡或重启 Prism 后仍可恢复。随系统按 ChatGPT 当前明暗适配背景，保留 ChatGPT 当前颜色模式。此联动已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。当前发行下载为 `0.2.0-preview.13`。
+从 `0.2.0-preview.14` 起，酒馆「外观与波纹」支持全局明暗联动。已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。介绍配色与恢复行为时，参阅 [六档主题实拍](../../README.md#六档主题实拍)和[酒馆主题与 ChatGPT 外观](../../README.md#酒馆主题与-chatgpt-外观)。安装包见 [preview.14 预发行页](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14)。
 
 偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载都不会丢。
 

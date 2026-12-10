@@ -6,26 +6,41 @@
 
 本项目基于 [RMvdesi 的 Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 与 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，将其中部分视觉与交互体验适配到 ChatGPT。感谢原作者及上游贡献者。
 
-![预览版](https://img.shields.io/badge/release-preview-blue) ![版本](https://img.shields.io/badge/version-0.2.0--preview.13-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE)
+![预览版](https://img.shields.io/badge/release-preview-blue) ![版本](https://img.shields.io/badge/version-0.2.0--preview.14-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE)
 
 简体中文 | [English](./docs/README.en.md)
 
-**[下载安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe)** · [发行说明与校验文件](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13)
+**[下载安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.14/Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe)** · [发行说明与校验文件](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/hero-dark.png">
-  <img src="./assets/screenshots/hero-light.png" alt="带有 Prism 背景和桌宠的 Codex 工作区" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/preview14/obsidian.webp">
+  <img src="./assets/screenshots/preview14/crystal.webp" alt="白昼冷晶配色下带有 Prism 背景和输入框的 Codex 空白聊天页" width="100%">
 </picture>
 
 </div>
 
 > 本项目独立维护，不是 OpenAI、Obsidian Prism 或 Obsidian Prism4DSH 的官方发行版。
 
+## 六档主题实拍
+
+四款固定配色会同时切换 ChatGPT 的全局明暗。六张图取自同一尺寸的 Windows 版 Codex 空白聊天页，可以并排对照聊天底色、光晕和输入框。
+
+| 深色 | 浅色 |
+| --- | --- |
+| **深空黑曜** · 冷调黑灰底色<br>![深空黑曜](./assets/screenshots/preview14/obsidian.webp) | **白昼冷晶** · 蓝灰色调的浅底<br>![白昼冷晶](./assets/screenshots/preview14/crystal.webp) |
+| **暖炭玄岩** · 偏暖的炭黑底色<br>![暖炭玄岩](./assets/screenshots/preview14/warm.webp) | **暖白画册** · 米色调的暖白底<br>![暖白画册](./assets/screenshots/preview14/alabaster.webp) |
+
+| 随宿主变化 | 使用宿主底色 |
+| --- | --- |
+| **随系统** · Prism 背景跟随 ChatGPT 当前明暗，图中宿主为深色<br>![随系统](./assets/screenshots/preview14/auto.webp) | **宿主原色** · 使用 ChatGPT 底色并恢复联动前的模式，图中恢复为深色<br>![宿主原色](./assets/screenshots/preview14/host.webp) |
+
+安装后从 Codex 左侧「探索 → 打开酒馆 → 外观与波纹」试用这些配色。
+
 ## 与原项目的关系和功能范围
 
 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 是 RMvdesi 和贡献者为 Google Antigravity 开发的界面套件；[Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH) 将其适配到 DeepSeek Harness。本项目参考并复用上游部分代码和设计，针对 Windows 版 ChatGPT 的 Codex 模式做了适配，功能和安装方式与原项目不同。
 
-以下对照以本项目 **0.2.0-preview.13** 的 Windows 安装包为准；原项目功能参照其 README 中的 **v1.0.9-beta.10**。列出的是主要差异，不是完整功能清单。
+以下对照以本项目 **0.2.0-preview.14** 的 Windows 安装包为准；原项目功能参照其 README 中的 **v1.0.9-beta.10**。列出的是主要差异，不是完整功能清单。
 
 | 功能 | 原项目 Obsidian Prism | 本预览版 |
 | --- | --- | --- |
@@ -56,11 +71,11 @@
 
 ### 安装步骤
 
-1. [下载 Windows 安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe)。在发行页面请选择 `.exe` 安装包，不要选择源码压缩包。
+1. [下载 Windows 安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.14/Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe)。在发行页面请选择 `.exe` 安装包，不要选择源码压缩包。
 2. 运行安装包，按提示完成安装。程序会自动注册酒馆插件并创建 **ChatGPT + Prism** 快捷方式，无需手动导入插件。可加 `/S` 静默安装，但静默模式不会显示任何失败提示，请检查安装器退出码和安装目录下的 `install-error.txt`。
 3. 从开始菜单打开 **ChatGPT + Prism**，背景、波纹和桌宠会自动加载。如果 ChatGPT 已打开且没有调试端口，Prism 会请求它正常退出并重开，请先保存草稿。
 
-默认安装位置为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`；装到自定义目录时，安装器会沿用「已安装的应用」里记录的安装位置。升级时运行新安装包覆盖旧版即可，偏好会保留；若提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」，先在 ChatGPT 插件管理中移除旧的 Prism 插件或市场，再重跑安装包。[发行页面](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13)提供 SHA-256 校验文件。
+默认安装位置为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`；装到自定义目录时，安装器会沿用「已安装的应用」里记录的安装位置。升级时运行新安装包覆盖旧版即可，偏好会保留；若提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」，先在 ChatGPT 插件管理中移除旧的 Prism 插件或市场，再重跑安装包。[发行页面](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14)提供 SHA-256 校验文件。
 
 安装在注册插件阶段中止时，可查看安装目录下的 `install-error.txt`。对于执行失败的命令，文件记录步骤与退出码，不包含命令自身的错误输出；其他错误可能显示说明或错误代码。文件可能是上一次失败留下的，请先确认修改时间；安装器在更早阶段中止（例如提示 Prism 仍在运行）时不会更新它。处理办法见[常见问题](#常见问题)。
 
@@ -72,7 +87,7 @@
 
 ### 酒馆主题与 ChatGPT 外观
 
-从当前源码构建的 `0.2.0-preview.14` 支持在酒馆「外观与波纹」中联动 ChatGPT 的全局颜色模式。上方下载链接提供的是已发布的 `0.2.0-preview.13` 安装包。
+从 `0.2.0-preview.14` 起，可在酒馆「外观与波纹」中联动 ChatGPT 的全局颜色模式。
 
 - 选择**深空黑曜**或**暖炭玄岩**时，ChatGPT 切换到深色。
 - 选择**白昼冷晶**或**暖白画册**时，ChatGPT 切换到浅色。
@@ -118,6 +133,6 @@
 
 ## 兼容性与许可
 
-本预览版已在 Windows 11 x64、微软商店版 ChatGPT `26.1123.13983.0` 和 `26.1201.5006.0` 的 Codex 环境中测试；其他版本及 Chat、Work 模式尚未验证。中文输入法上屏后的波纹尚未确认。
+本版在 Windows 11 x64 的微软商店版 ChatGPT `26.1201.5006.0` Codex 模式验证。此前预览版也在 `26.1123.13983.0` 核对过启动器和聊天效果。Chat、Work 模式以及中文输入法上屏后的波纹尚未验证。
 
 本项目基于 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 和 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，以 GPL-3.0-only 分发。版权、上游署名与第三方许可见 [LICENSE](./LICENSE)、[NOTICE](./NOTICE) 和 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
