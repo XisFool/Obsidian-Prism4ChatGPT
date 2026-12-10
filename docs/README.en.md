@@ -72,7 +72,18 @@ Get-Content .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256
 
 1. Open **ChatGPT + Prism**, or select **启用 Prism（必要时重启 ChatGPT）** in the plugin details (see below).
 2. Open **打开酒馆** from Codex **Explore**.
-3. Adjust the theme (system / host colors / Deep Space Obsidian / Warm Charcoal / Daylight Crystal / Warm White Album), ambient brightness, ripple strength and trigger (click and typing / click only / typing only), cursor trail and glow, and the companion lineup; every change is saved and applied automatically.
+3. Adjust the theme (system / host colors / Deep Space Obsidian / Warm Charcoal / Daylight Crystal / Warm White Album), ambient brightness, ripple strength and trigger (click and typing / click only / typing only), cursor trail and glow, and the companion lineup. Changes are saved automatically and the Tavern reports their status.
+
+### Tavern Themes and ChatGPT Appearance
+
+The current source build, `0.2.0-preview.14`, can change ChatGPT's overall color mode from **外观与波纹** in the Tavern. The download link above provides the released `0.2.0-preview.13` installer.
+
+- Choose **Deep Space Obsidian** or **Warm Charcoal** to switch ChatGPT to dark mode.
+- Choose **Daylight Crystal** or **Warm White Album** to switch ChatGPT to light mode.
+- Choose **Host colors (宿主原色)** to use ChatGPT's background and restore its color mode from before the first linked selection, including **System**. The original setting is retained through further theme changes and Prism restarts.
+- Choose **System (随系统)** to adapt the Prism background to ChatGPT's current appearance. ChatGPT's color mode stays as it is.
+
+If the Tavern reports that the palette was saved but ChatGPT's appearance could not be applied, make sure Prism is enabled and select the palette again. The linkage was verified in Codex mode with Microsoft Store ChatGPT `26.1201.5006.0`.
 
 Preferences are stored at `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json` and survive upgrades and uninstalls. You do not need to open the Tavern if you keep the defaults.
 

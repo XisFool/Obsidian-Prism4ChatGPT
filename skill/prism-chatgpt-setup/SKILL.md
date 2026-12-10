@@ -53,7 +53,9 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 
 1. 打开 **ChatGPT + Prism**，或在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**。
 2. 在 Codex 左侧「探索」打开 **打开酒馆**。
-3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容；改动即自动保存并生效。
+3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，酒馆会显示保存状态。
+
+使用当前源码构建的 `0.2.0-preview.14` 时，向用户说明酒馆「外观与波纹」中的全局明暗联动。深空黑曜和暖炭玄岩切换 ChatGPT 深色，白昼冷晶和暖白画册切换浅色。宿主原色使用 ChatGPT 底色并恢复第一次联动前的颜色模式，包括「系统」，连续换挡或重启 Prism 后仍可恢复。随系统按 ChatGPT 当前明暗适配背景，保留 ChatGPT 当前颜色模式。此联动已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。当前发行下载为 `0.2.0-preview.13`。
 
 偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载都不会丢。
 
@@ -88,6 +90,7 @@ finally { $env:CODEX_HOME = $previousCodexHome }
 
 - **`install-error.txt` 写「Prism 的 plugin marketplace list 步骤失败（退出码 1）。」**：安装器只记录步骤名与退出码，根因要看这条命令自己的 stderr。已知的一种原因是 `CODEX_HOME\config.toml` 里 `[marketplaces.<名称>]` 指向已删除的目录，stderr 形如 `failed to load marketplace(s): ... marketplace root does not contain a supported manifest`；但不要预设就是这个原因，先按上面的命令手动跑一次读完整报错。确认指向某个不存在的市场目录后，**先问用户**是否允许备份并修改 `config.toml`，再删除那一段注册，然后复跑确认 `exit=0`。不要读取或输出 `auth.json`、`.sandbox-secrets` 等凭据。拿不到 stderr 或原因仍不明时，如实告诉用户「根因未查明」。
 - **酒馆能保存但聊天区没效果**：Prism 未启用；或 ChatGPT 窗口被最小化/隐藏（`document.hidden` 时渲染器不绘制）。让用户把窗口切到前台并保持可见。
+- **酒馆提示配色已保存但 ChatGPT 外观应用失败**：确认 Prism 已启用，然后让用户重新点选配色。
 - **「检测到多个 ChatGPT 实例」**：关闭多余的 ChatGPT 窗口或进程后重试。
 - **「此次启用请求已过期」/「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」**：握手只有几秒，在前台插件详情页重新点击即可。
 - **`Prism is still running. Close it and try again.`**：安装器已经先跑过 `--stop` 仍失败，请用户完全退出 **ChatGPT + Prism**（确认没有 `Prism.Windows.exe` 进程）后重跑安装包。
