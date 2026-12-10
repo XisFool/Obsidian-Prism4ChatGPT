@@ -37,9 +37,9 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 ## 2. 安装
 
 1. 从项目 README 的发行页下载 `.exe` 安装包，不要用源码压缩包。
-2. 运行安装包（可加 `/S` 静默）。它会依次：`Prism.Windows.exe --stop` → 复制程序与 `marketplace/` 到安装目录 → 写 `Uninstall.exe` → 执行 `Prism.Windows.exe --install` → 写 HKCU 卸载项。**静默安装不会显示失败提示**，务必检查安装器退出码与安装目录下的 `install-error.txt`。
+2. 运行安装包（可加 `/S` 静默）。若安装目录已有 `Prism.Windows.exe`，安装器先运行 `--stop`；接着复制程序与 `marketplace/`、写 `Uninstall.exe`、执行 `Prism.Windows.exe --install`，成功后写 HKCU 卸载项。**静默安装不会显示失败提示**，务必检查安装器退出码；失败时查看安装目录下的 `install-error.txt` 和修改时间。
 3. `--install` 会调用商店版内置 `<InstallLocation>\app\resources\codex.exe`，注册本地市场、插件与 MCP 服务，并创建开始菜单快捷方式 **ChatGPT + Prism**。
-4. 安装中止时看安装目录下的 `install-error.txt`。该文件只记录失败步骤与退出码（底层命令的 stderr 被丢弃），并且可能是上一次失败留下的——先看修改时间。
+4. 安装中止时查看安装目录下的 `install-error.txt`。命令失败时文件记录步骤与退出码，不包含底层命令的 stderr；其他失败可能显示说明或错误代码。文件可能是上一次失败留下的，先看修改时间；在调用 `--install` 前中止时不会更新该文件。
 
 不要用 `scripts/Open-Prism-Plugin.ps1` 给最终用户安装：它是开发调试脚本（当前会因 `scripts/marketplace` 不存在而直接失败）。任何指向已删除目录的本地市场注册都会让 `codex plugin marketplace list` 整体返回非 0，从而卡住正式安装器与卸载器。
 
@@ -59,21 +59,30 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 
 ## 5. 只读验证与故障排查
 
-验证安装（三条命令都是只读查询）：
+验证已完成的安装：从安装记录读取绑定的 `CodexHome`，在同一 PowerShell 进程中临时设置 `CODEX_HOME`，执行三条列表查询，最后恢复原值。这样即使当前环境与安装时不同，也能查询安装实际使用的配置。列表输出可能包含其他插件和本地路径，分享前先检查并隐藏无关信息。
 
 ```powershell
-$codex = (Get-AppxPackage -Name OpenAI.Codex).InstallLocation + '\app\resources\codex.exe'
-if (!(Test-Path -LiteralPath $codex)) { throw '未找到商店版 ChatGPT 内置的 codex.exe' }
-$codexHome = if ($env:CODEX_HOME -and [IO.Path]::IsPathFullyQualified($env:CODEX_HOME)) { $env:CODEX_HOME }
-             else { Join-Path $env:USERPROFILE '.codex' }
-$env:CODEX_HOME = $codexHome
-"CODEX_HOME = $codexHome"
-& $codex plugin marketplace list --json; "exit=$LASTEXITCODE"
-& $codex plugin list --marketplace prism-windows-preview --json; "exit=$LASTEXITCODE"
-& $codex mcp list --json; "exit=$LASTEXITCODE"
+$package = Get-AppxPackage -Name OpenAI.Codex
+if (!$package) { throw '未找到商店版 ChatGPT' }
+$codex = Join-Path $package.InstallLocation 'app\resources\codex.exe'
+if (!(Test-Path -LiteralPath $codex -PathType Leaf)) { throw '未找到商店版 ChatGPT 内置的 codex.exe' }
+$install = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PrismChatGPTWindows' -Name InstallLocation -ErrorAction Stop
+$record = Join-Path $install 'prism-install.json'
+if (!(Test-Path -LiteralPath $record -PathType Leaf)) { throw '未找到 Prism 安装记录，请先检查安装是否完成' }
+$codexHome = (Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).CodexHome
+if (!$codexHome -or $codexHome -notmatch '^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)') { throw '安装记录中没有绝对路径形式的 Codex 配置目录' }
+$previousCodexHome = $env:CODEX_HOME
+try {
+    $env:CODEX_HOME = $codexHome
+    "安装绑定的 CODEX_HOME = $codexHome"
+    & $codex plugin marketplace list --json; "exit=$LASTEXITCODE"
+    & $codex plugin list --marketplace prism-windows-preview --json; "exit=$LASTEXITCODE"
+    & $codex mcp list --json; "exit=$LASTEXITCODE"
+}
+finally { $env:CODEX_HOME = $previousCodexHome }
 ```
 
-三条都应 `exit=0`；第一条应出现 `prism-windows-preview`，第二条应有 `prism@prism-windows-preview` 且 `installed`/`enabled` 为真，第三条应有 `prism_windows_preview` 且 `enabled` 为真。直接用 `&` 调用即可；不要改成 `ProcessStartInfo` + 重定向却不读管道（输出超过管道缓冲会卡死），也不要用 `ArgumentList`（Windows PowerShell 5.1 没有）。
+三条都应 `exit=0`；第一条应出现 `prism-windows-preview`，第二条的 `installed` 数组应有 `prism@prism-windows-preview` 且 `installed`/`enabled` 为真，第三条应有 `prism_windows_preview` 且 `enabled` 为真。任一查询失败时，根据对应 stderr 排查，不能以其他查询成功推断安装正常。若安装未完成、注册表项或安装记录不存在，改为确认安装时使用的配置目录后手动查询，不要假定使用默认目录。直接用 `&` 调用即可；不要改成 `ProcessStartInfo` + 重定向却不读管道（输出超过管道缓冲会卡死），也不要用 `ArgumentList`（Windows PowerShell 5.1 没有）。
 
 常见故障：
 
@@ -83,20 +92,20 @@ $env:CODEX_HOME = $codexHome
 - **「此次启用请求已过期」/「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」**：握手只有几秒，在前台插件详情页重新点击即可。
 - **`Prism is still running. Close it and try again.`**：安装器已经先跑过 `--stop` 仍失败，请用户完全退出 **ChatGPT + Prism**（确认没有 `Prism.Windows.exe` 进程）后重跑安装包。
 - **升级时提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」**：先在 ChatGPT 插件管理中移除旧的 Prism 插件/市场，再重跑安装包。
-- **卸载时提示 `Could not remove Prism Tavern or the launcher.`**：卸载器依赖的插件市场列表仍然失败，此时卸载会中止并保留全部文件；先按第一条排查，再重新卸载。
+- **卸载时提示 `Could not remove Prism Tavern or the launcher.`**：卸载已中止，具体原因不一定是插件市场列表。先查看安装目录下 `install-error.txt` 的内容与时间；如果提示市场列表失败，按第一条排查，再重新卸载。清理过程可能在中止前已经完成部分操作。
 
 ## 6. 安装器不可用时（仅限明确要求的高级用户）
 
 仅当用户明确说明安装器无法运行、且已同意下列风险时才考虑。本节会替换已安装的程序文件，并可能让 ChatGPT 正常退出并重开；**未发布的构建不要装给用户**。
 
 1. 先问用户：是否接受替换 `Prism.Windows.exe` 与 `Prism-Windows-Source.zip`？草稿是否已保存？
-2. 校验新文件 SHA-256（PowerShell 7 用 `Get-FileHash`；Windows PowerShell 5.1 可能没有该命令，改用 `certutil -hashfile <文件> SHA256`）。
+2. 用 `Get-FileHash -Algorithm SHA256` 校验新文件；该命令可用于 Windows PowerShell 5.1 和 PowerShell 7。
 3. 运行 `Prism.Windows.exe --stop` 释放文件。
-4. 复制到同目录临时名，用 `[IO.File]::Replace($tmp, $dest, $bak, $true)` 做同卷原子替换：备份参数必须是非空路径（传 `$null` 会报 `The path is empty`），目标文件必须已存在；PowerShell 5.1 的 `File.Move` 没有覆盖重载。
+4. 复制到同目录临时名，用 `[IO.File]::Replace($tmp, $dest, $bak, $true)` 做同卷原子替换：备份参数必须是非空路径（传 `$null` 会报路径错误，具体文字因运行时而异），目标文件必须已存在；PowerShell 5.1 的 `File.Move` 没有覆盖重载。
 5. 替换后核对哈希；确认 ChatGPT 主进程已持有回环 CDP 监听后再无参数启动 Prism，避免触发客户端退出重开。
 6. 失败时用 `$bak` 回滚并告知用户。
 
-不要动 `marketplace/`、插件缓存与偏好文件，除非插件清单确实变了：安装器会校验缓存里的 `dist/server.cjs` 与安装包一致，只换 exe 不会升级插件版本。
+只换 exe 不会升级插件或运行时；若目标版本还包含 `marketplace/` 的更新，应使用该版本的完整安装包。安装器会校验插件缓存中的 `dist/server.cjs` 与安装包一致。保留偏好文件。
 
 ## 7. 卸载
 

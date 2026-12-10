@@ -4,6 +4,8 @@
 
 为 Windows 版 ChatGPT 带来聊天背景、波纹和像素桌宠。
 
+本项目基于 [RMvdesi 的 Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 与 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，将其中部分视觉与交互体验适配到 ChatGPT。感谢原作者及上游贡献者。
+
 ![预览版](https://img.shields.io/badge/release-preview-blue) ![版本](https://img.shields.io/badge/version-0.2.0--preview.13-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE)
 
 简体中文 | [English](./docs/README.en.md)
@@ -17,7 +19,24 @@
 
 </div>
 
-> 本项目独立维护，与 OpenAI、[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 和 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH) 无隶属关系。
+> 本项目独立维护，不是 OpenAI、Obsidian Prism 或 Obsidian Prism4DSH 的官方发行版。
+
+## 与原项目的关系和功能范围
+
+[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 是 RMvdesi 和贡献者为 Google Antigravity 开发的界面套件；[Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH) 将其适配到 DeepSeek Harness。本项目参考并复用上游部分代码和设计，针对 Windows 版 ChatGPT 的 Codex 模式做了适配，功能和安装方式与原项目不同。
+
+以下对照以本项目 **0.2.0-preview.13** 的 Windows 安装包为准；原项目功能参照其 README 中的 **v1.0.9-beta.10**。列出的是主要差异，不是完整功能清单。
+
+| 功能 | 原项目 Obsidian Prism | 本预览版 |
+| --- | --- | --- |
+| 主题与背景 | 提供深浅主题和工作区界面效果 | 借鉴配色和氛围效果，应用于聊天背景；不覆盖原项目的完整工作区主题 |
+| 光效与波纹 | 提供光学界面及动态效果 | 使用上游波纹核心，适配聊天区的点击、打字和光标效果 |
+| 像素桌宠 | 提供输入区桌宠和角色动画 | 使用上游桌宠组件及经 Prism4DSH 适配的酒馆舞台，在酒馆选择阵容并显示在输入框上沿；交互细节不保证与原项目一致 |
+| 上下文用量 | 提供输入区试管和用量详情 | **未包含**试管与用量详情 |
+| 模型选择与推理强度 | 提供模型选择界面与推理强度控件 | **未包含**这些控件 |
+| 其他工作区功能 | 包含思考与标题翻译、自定义图片或视频壁纸、侧边栏项目分区等 | **未包含**这些功能 |
+
+本预览版通过本地启动器连接 ChatGPT 并加载聊天效果，酒馆和设置由插件提供；它不是将原项目作为 Antigravity 插件直接安装到 ChatGPT。版权、上游署名及第三方许可详见 [NOTICE](./NOTICE)、[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 和 [LICENSE](./LICENSE)。
 
 ## 功能
 
@@ -43,7 +62,7 @@
 
 默认安装位置为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`；装到自定义目录时，安装器会沿用「已安装的应用」里记录的安装位置。升级时运行新安装包覆盖旧版即可，偏好会保留；若提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」，先在 ChatGPT 插件管理中移除旧的 Prism 插件或市场，再重跑安装包。[发行页面](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.13)提供 SHA-256 校验文件。
 
-安装在注册插件阶段中止时，原因会写在安装目录下的 `install-error.txt`。该文件只记录失败步骤与退出码，并且可能是上一次失败留下的，请先确认修改时间；安装器在更早阶段中止（例如提示 Prism 仍在运行）时不会更新它。处理办法见[常见问题](#常见问题)。
+安装在注册插件阶段中止时，可查看安装目录下的 `install-error.txt`。对于执行失败的命令，文件记录步骤与退出码，不包含命令自身的错误输出；其他错误可能显示说明或错误代码。文件可能是上一次失败留下的，请先确认修改时间；安装器在更早阶段中止（例如提示 Prism 仍在运行）时不会更新它。处理办法见[常见问题](#常见问题)。
 
 ## 快速上手
 
@@ -57,11 +76,11 @@
 
 - **使用原来的 ChatGPT 图标**：打开 ChatGPT，在 Codex 插件管理的 **Prism Tavern Preview** 详情页点击 **启用 Prism（必要时重启 ChatGPT）**。点击后握手只有几秒，期间请保持 ChatGPT 主窗口在前台；完全退出 ChatGPT 后再打开时需要重新启用。
 - **关闭效果**：在插件详情页点击 **关闭 Prism 效果**，无需重启 ChatGPT。
-- **卸载**：在 Windows「已安装的应用」中卸载 **ChatGPT + Prism (Preview)**，然后退出并重新打开 ChatGPT。用户偏好会保留。若卸载时提示 `Could not remove Prism Tavern or the launcher.`，卸载会中止并保留全部文件，请先按[常见问题](#常见问题)排查插件市场列表。
+- **卸载**：在 Windows「已安装的应用」中卸载 **ChatGPT + Prism (Preview)**，然后退出并重新打开 ChatGPT。用户偏好会保留。若卸载时提示 `Could not remove Prism Tavern or the launcher.`，卸载会中止；请查看安装目录下的 `install-error.txt` 并按[常见问题](#常见问题)排查，再重试。
 
 ## 常见问题
 
-- **安装中止，`install-error.txt` 提示「plugin marketplace list 步骤失败（退出码 1）」**：安装器依赖的 `codex plugin marketplace list` 在你的 Codex 配置下返回了非 0，而安装器不会把这条命令自己的报错写进 `install-error.txt`。请用商店版内置的 `codex.exe` 手动运行一次 `plugin marketplace list --json` 看完整报错；如果它指向某个已注册但不存在的插件市场目录，备份 `config.toml`（默认 `%USERPROFILE%\.codex`，设置过 `CODEX_HOME` 时以它为准）后删除那一段失效注册，再重跑安装包。原因未确认前不要直接改配置文件。
+- **安装中止，`install-error.txt` 提示「plugin marketplace list 步骤失败（退出码 1）」**：安装器依赖的 `codex plugin marketplace list` 在你的 Codex 配置下返回了非 0，而安装器不会把这条命令自己的报错写进 `install-error.txt`。请用商店版内置的 `codex.exe` 手动运行一次 `plugin marketplace list --json` 看完整报错，并确认使用的 Codex 配置目录与安装时相同。如果报错指向某个已注册但不存在的插件市场目录，备份该目录下的 `config.toml`（默认路径为 `%USERPROFILE%\.codex\config.toml`；设置了绝对路径 `CODEX_HOME` 时使用该目录）后删除那一段失效注册，再重跑安装包。原因未确认前不要直接改配置文件。
 - **酒馆设置能保存，但聊天区没有效果**：先在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**；ChatGPT 窗口被最小化或隐藏时不会绘制，请把窗口切到前台。仍不生效时，完全退出 ChatGPT，再从开始菜单打开 **ChatGPT + Prism**。
 - **提示「检测到多个 ChatGPT 实例」**：关闭多余的 ChatGPT 窗口或进程后重试。
 - **提示「此次启用请求已过期」或「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」**：握手只有几秒，期间 ChatGPT 主窗口必须保持前台且可见；点完不要切走窗口，在前台插件详情页重新点击即可。
@@ -70,7 +89,7 @@
 
 ## 给 AI 助手
 
-仓库内的 [`skill/prism-chatgpt-setup/`](./skill/prism-chatgpt-setup/SKILL.md) 是一份 Agent Skill，说明如何把 Prism 安装进 ChatGPT、验证安装状态、排查故障并指导用户上手。AI 助手可以直接阅读该文件；需要自动加载时，把该目录复制到所用手助手的 skills 目录（各工具位置不同，请按其文档确认）。
+仓库内的 [`skill/prism-chatgpt-setup/`](./skill/prism-chatgpt-setup/SKILL.md) 是一份 Agent Skill，说明如何把 Prism 安装进 ChatGPT、验证安装状态、排查故障并指导用户上手。AI 助手可以直接阅读该文件；需要自动加载时，把该目录复制到所用助手的 skills 目录（各工具位置不同，请按其文档确认）。
 
 <a id="building-from-source"></a>
 

@@ -57,7 +57,7 @@ Before installing, confirm that Microsoft Store ChatGPT x64 is installed (packag
 2. Run the installer and follow its prompts. It automatically registers **Prism Tavern Preview** and adds **ChatGPT + Prism** to the Start menu; there is no separate plugin import. `/S` installs silently, but a silent run shows no failure message — check the installer exit code and `install-error.txt` in the installation folder.
 3. Open **ChatGPT + Prism** from the Start menu. The background, ripples and selected companions load automatically. If ChatGPT is already open, Prism connects when possible; if it requests a normal quit and restart, complete any confirmation in ChatGPT.
 
-The default installation folder is `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`; if you installed to a custom folder, the installer reuses the location recorded in Windows Installed apps. When installation stops while registering the plugin, the reason is written to `install-error.txt` in that folder. The file records only the failing step and its exit code, and it may be left over from an earlier failure — check its modification time first; an installer that aborts earlier (for example while Prism is still running) does not update it. See [Troubleshooting](#troubleshooting).
+The default installation folder is `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`; if you installed to a custom folder, the installer reuses the location recorded in Windows Installed apps. When installation stops while registering the plugin, check `install-error.txt` in that folder. For failed commands it records the step and exit code, but not the command's own error output; other failures may report an explanation or error code. The file may be left over from an earlier failure — check its modification time first; an installer that aborts earlier (for example while Prism is still running) does not update it. See [Troubleshooting](#troubleshooting).
 
 For an upgrade, run the new installer over the existing preview; preferences are retained. If it reports that Codex already has another Prism Local marketplace or a Prism Tavern from another installation folder, remove the old Prism plugin or marketplace in ChatGPT plugin management and run the installer again. To verify the download, also download the [SHA-256 file](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.13/Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256) and compare the values in PowerShell from the files' directory:
 
@@ -66,7 +66,7 @@ Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe
 Get-Content .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe.sha256
 ```
 
-`Get-FileHash` requires PowerShell 7; in Windows PowerShell 5.1 use `certutil -hashfile .\Prism-for-ChatGPT-0.2.0-preview.13-win-x64.exe SHA256`.
+`Get-FileHash` is available in Windows PowerShell 5.1 as well as PowerShell 7.
 
 ## Quick Start
 
@@ -107,11 +107,11 @@ When using the normal ChatGPT shortcut, enable Prism again after fully quitting 
 
 ## Disable and Uninstall
 
-To temporarily disable the effects, use **关闭 Prism 效果** in the plugin details. To uninstall, select **ChatGPT + Prism (Preview)** in Windows Installed apps, then exit and reopen ChatGPT. Preferences are retained. If an old **Prism Tavern** remains in the plugin list, remove it in plugin management; this Windows preview uses **Prism Tavern Preview**. If uninstalling reports `Could not remove Prism Tavern or the launcher.`, the uninstaller aborts and keeps every file; fix the plugin marketplace list first (see [Troubleshooting](#troubleshooting)), then uninstall again.
+To temporarily disable the effects, use **关闭 Prism 效果** in the plugin details. To uninstall, select **ChatGPT + Prism (Preview)** in Windows Installed apps, then exit and reopen ChatGPT. Preferences are retained. If an old **Prism Tavern** remains in the plugin list, remove it in plugin management; this Windows preview uses **Prism Tavern Preview**. If uninstalling reports `Could not remove Prism Tavern or the launcher.`, the uninstaller aborts; check `install-error.txt` in the installation folder and see [Troubleshooting](#troubleshooting) before trying again.
 
 ## Troubleshooting
 
-- **Installation stops and `install-error.txt` reports that the `plugin marketplace list` step failed (exit code 1):** the `codex plugin marketplace list` command the installer depends on returned non-zero under your Codex configuration, and the installer does not record that command's own error. Run `plugin marketplace list --json` once with the Store-bundled `codex.exe` and read the full error; if it points at a registered marketplace folder that no longer exists, back up `config.toml` (`%USERPROFILE%\.codex` by default, or `CODEX_HOME` when set), delete that stale registration, and run the installer again. Do not edit the configuration before the cause is confirmed.
+- **Installation stops and `install-error.txt` reports that the `plugin marketplace list` step failed (exit code 1):** the `codex plugin marketplace list` command the installer depends on returned non-zero under your Codex configuration, and the installer does not record that command's own error. Run `plugin marketplace list --json` once with the Store-bundled `codex.exe` and read the full error; make sure it uses the same Codex configuration directory as the installation. If it points at a registered marketplace folder that no longer exists, back up `config.toml` in that directory (by default `%USERPROFILE%\.codex\config.toml`, or under `CODEX_HOME` when it is an absolute path), delete that stale registration, and run the installer again. Do not edit the configuration before the cause is confirmed.
 - **The Tavern saves settings but no effects appear:** select **启用 Prism（必要时重启 ChatGPT）** in the plugin details; effects are not painted while the ChatGPT window is minimized or hidden, so bring it to the foreground. If that does not help, fully exit ChatGPT and reopen it with **ChatGPT + Prism**.
 - **"Multiple ChatGPT instances detected":** close the extra ChatGPT windows or processes and retry.
 - **"This enable request has expired", or a prompt to click again in the foreground ChatGPT plugin details:** the hand-off takes only a few seconds and the main ChatGPT window must stay in the foreground and visible; click again without switching away.

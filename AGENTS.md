@@ -5,6 +5,7 @@
 - 交付一个可由 ChatGPT Windows 客户端直接导入或安装、由宿主加载的原生 Prism 插件包，目标是扩展客户端原生界面，安装方式对标 Antigravity 上的 Obsidian Prism 和 DeepSeek Harness 上的 Prism4DSH。
 - 独立伴随程序、Windows 浮层和 MCP 面板属于已有技术验证。原生插件验收以宿主直接加载并提供目标功能为准。调研优先核实宿主是否提供原生界面挂载与会话联动接口，确认无法满足时记录具体缺口，由用户决定是否修改交付范围。
 - 功能保真基准为 DeepSeek Harness 0.2.2-rc.5 上的 Prism4DSH 0.3.4（`31fd0c3`）。查阅 [功能核对表](../.agent_reports/prism-chatgpt-windows-fidelity-20261203.md) 和 [接手记录](../.agent_reports/prism-chatgpt-windows-handoff-20261203.md) 了解功能和既有验证。
+- 风格设计严格以 [Obsidian Prism 原项目](https://github.com/RMvdesi/obsidian-prism) 为首要参考，对照其配色、明暗主题、布局、控件与动效；适配方式或参考依据不明确时先询问用户，以保持视觉一致性。
 
 ## 原生宿主能力核查
 
@@ -21,7 +22,7 @@
 
 ## Windows 酒馆
 
-- 改设置页时，对照 Prism4DSH 的设置分组和分段控件。布局变更沿用现有偏好字段、保存队列和失败回滚，按 Windows 版与旧版分别验证共享模板。
+- 改设置页时，视觉设计遵循 Obsidian Prism 原项目，参考 Prism4DSH 的功能分组和适配。布局变更沿用现有偏好字段、保存队列和失败回滚，按 Windows 版与旧版分别验证共享模板。
 - 改入口或舞台尺寸时，对照 Store 版实测基线：`26.1123.13983.0` 的侧边栏舞台为 864 × 486 CSS px，插件详情弹窗为 403 × 227 CSS px；`26.1201.5006.0` 的侧边栏视口为 1100 × 762 / 1388 × 762 CSS px（fullscreen，底部留白 24 px），详情弹窗视口为 420 × 480 CSS px（inline，底部留白 16 px，顶栏右侧预留 46 px）。在同一缩放下核对正式客户端的入口可见性、宿主视图宽度和舞台宽高，能取得握手数据时一并记录显示模式。把模拟宿主结果和实机结果分别记在验收记录中。
 
 ## Codex 会话与上下文用量
