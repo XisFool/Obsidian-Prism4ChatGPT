@@ -45,17 +45,17 @@ const theme = document.querySelector('#theme');
 const radioOptions = settings.querySelectorAll('input[type="radio"]');
 const scenePresetButtons = settings.querySelectorAll('[data-scene-preset]');
 const enabled = document.querySelector('#enabled');
+const themeApplication = settings.querySelector('#theme-application');
 const background = document.querySelector('#chat-background');
+const backgroundDescription = settings.querySelector('#background-description');
 const backgroundSubgroup = settings.querySelector('[data-background-controls]');
-const darkAuraRows = settings.querySelectorAll('[data-dark-aura-row]');
 const darkAuraStyleDescription = settings.querySelector('#dark-aura-style-description');
 const darkGlowDescription = settings.querySelector('#dark-glow-description');
-const pointerAuraRow = settings.querySelector('[data-pointer-aura-row]');
 const pointerAura = document.querySelector('#pointer-aura');
+const pointerAuraDescription = settings.querySelector('#pointer-aura-description');
 const pets = document.querySelector('#pets');
 const motion = document.querySelector('#motion');
 const ignoreReducedMotion = document.querySelector('#ignore-reduced-motion');
-const motionDependentRows = settings.querySelectorAll('[data-motion-dependent]');
 const scenePresets = {
   ultra: { backgroundRipples: true, ambientGlow: 100, darkAuraStyle: 'prism', rippleStrength: 'full', pointerAura: true, reducedMotion: false, targetFps: '180' },
   focus: focusScenePreset,
@@ -179,11 +179,52 @@ stageSize.addEventListener('click', async () => {
   }
 });
 
+function describeThemeApplication() {
+  if (!state.backgroundRipples) return '聊天背景已关闭，配色和光谱仍可预设。';
+  if (state.theme === 'host') return '';
+  if (hostTheme !== 'dark' && hostTheme !== 'light') return '聊天背景会按 ChatGPT 的明暗外观适配。';
+  const scheme = hostTheme === 'dark' ? '深色' : '浅色';
+  if (state.theme === 'auto') {
+    const palette = hostTheme === 'dark' ? '深空黑曜' : '白昼冷晶';
+    return `按宿主报告的${scheme}外观，自动选择${palette}。`;
+  }
+  return `按宿主报告的${scheme}外观，使用所选配色的${scheme}版本。`;
+}
+
+function renderAppearanceHints(ready) {
+  const application = ready ? describeThemeApplication() : '';
+  themeApplication.textContent = application;
+  themeApplication.hidden = !application;
+  backgroundDescription.textContent = ready && !state.backgroundRipples
+    ? '下方光效设置已停用，重新开启背景后可继续调整。'
+    : '关闭后恢复 ChatGPT 原生背景与静态区。';
+
+  const canPreset = ready && state.backgroundRipples;
+  const auraPreset = canPreset && state.ambientGlow === 0
+    ? '氛围光已关闭，可预设。'
+    : canPreset && hostTheme === 'light' ? '宿主报告为浅色，可预设。' : '';
+  const customSpectrum = canPreset && state.accentTone !== 'follow';
+  const stylePreset = auraPreset || (customSpectrum ? '可预设。' : '');
+  darkAuraStyleDescription.textContent = stylePreset + (customSpectrum
+    ? '手选光效色调优先。切回「随主题」后，深色外观下应用所选风格。'
+    : '在 ChatGPT 深色外观下生效。手选光效色调优先。');
+  darkGlowDescription.textContent = auraPreset + '在 ChatGPT 深色外观下调节底部极光展开宽度。';
+
+  let pointerRestriction;
+  if (canPreset) {
+    if (state.reducedMotion) pointerRestriction = '已开启减少动态效果';
+    else if (isReduced()) pointerRestriction = '系统正在减弱动画';
+    else if (state.rippleStrength === 'off') pointerRestriction = '波纹强度已关闭';
+    else if (state.rippleTrigger === 'typing') pointerRestriction = '波纹仅由打字触发';
+  }
+  pointerAuraDescription.textContent = pointerRestriction
+    ? `${pointerRestriction}，可预设光标效果。`
+    : '鼠标划过聊天空白区时产生轻掠尾迹与柔光跟随。';
+}
+
 function render() {
   const ready = connected && Boolean(confirmedState);
-  const resolved = displayTheme();
-  const isLight = ['crystal', 'alabaster'].includes(resolved);
-  root.dataset.theme = resolved;
+  root.dataset.theme = displayTheme();
   root.toggleAttribute('data-reduced-motion', isReduced());
   for (const fieldset of controls) fieldset.disabled = !ready;
   if (windowsEdition) {
@@ -195,28 +236,8 @@ function render() {
     pointerAura.checked = state.pointerAura;
     pets.checked = state.desktopPets;
     ignoreReducedMotion.checked = state.ignoreReducedMotion;
-    if (backgroundSubgroup) backgroundSubgroup.disabled = !ready || !state.backgroundRipples;
-    const auraDimmed = !state.backgroundRipples || isLight || state.ambientGlow === 0;
-    for (const row of darkAuraRows) row.toggleAttribute('data-disabled', auraDimmed);
-    if (darkAuraStyleDescription) {
-      darkAuraStyleDescription.textContent = state.ambientGlow === 0
-        ? '氛围光为关闭状态，底部极光暂不显示。'
-        : isLight
-          ? '聊天背景当前使用浅色外观，深色极光风格在深色外观下生效。'
-          : '深色外观下的地平线极光着色器样式。';
-    }
-    if (darkGlowDescription) {
-      darkGlowDescription.textContent = state.ambientGlow === 0
-        ? '氛围光为关闭状态，底部光晕暂不显示。'
-        : isLight
-          ? '聊天背景当前使用浅色外观，深色光晕范围在深色外观下生效。'
-          : '在 ChatGPT 使用深色外观时生效。';
-    }
-    if (pointerAuraRow) {
-      pointerAuraRow.toggleAttribute('data-disabled',
-        !state.backgroundRipples || state.rippleTrigger === 'typing' || state.rippleStrength === 'off' || isReduced());
-    }
-    for (const row of motionDependentRows) row.toggleAttribute('data-disabled', state.reducedMotion);
+    backgroundSubgroup.disabled = !ready || !state.backgroundRipples;
+    renderAppearanceHints(ready);
     ignoreReducedMotion.disabled = !ready || state.reducedMotion;
     for (const button of scenePresetButtons) {
       const preset = scenePresets[button.dataset.scenePreset];

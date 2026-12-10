@@ -193,10 +193,10 @@ test('isolated renderer paints behind native content and cleans up on each mount
   const paints = [
     ['dark', 'auto', 'rgb(14, 14, 17)'], ['dark', 'warm', 'rgb(20, 20, 19)'],
     ['dark', 'crystal', 'rgb(17, 25, 37)'], ['dark', 'alabaster', 'rgb(32, 25, 21)'],
-    ['dark', 'host', 'rgba(0, 0, 0, 0)'],
+    ['dark', 'host', 'rgba(0, 0, 0, 0)'], ['dark', 'obsidian', 'rgb(14, 14, 17)'],
     ['light', 'auto', 'rgb(244, 247, 251)'], ['light', 'alabaster', 'rgb(246, 244, 238)'],
     ['light', 'warm', 'rgb(248, 240, 232)'], ['light', 'obsidian', 'rgb(244, 243, 247)'],
-    ['light', 'host', 'rgba(0, 0, 0, 0)'],
+    ['light', 'host', 'rgba(0, 0, 0, 0)'], ['light', 'crystal', 'rgb(244, 247, 251)'],
   ];
   for (const [scheme, theme, base] of paints) {
     await evaluate(`globalThis.prismPreviousCanvas = ${glyphCanvas};
@@ -526,7 +526,13 @@ function runTavernHost(initial, edition) {
   const post = message => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...message }, location.origin);
   window.fixture = {
     theme: () => state.theme,
+    preference: name => state[name],
     changeHostTheme: theme => post({ method: 'ui/notifications/host-context-changed', params: { theme } }),
+    resize: (width, height, displayMode) => {
+      frame.style.width = width + 'px';
+      frame.style.height = height + 'px';
+      post({ method: 'ui/notifications/host-context-changed', params: { displayMode } });
+    },
     holdSave: () => { holdNextSave = true; },
     saveIsHeld: () => Boolean(pendingSave),
     releaseSave: () => {
@@ -578,7 +584,7 @@ function runTavernHost(initial, edition) {
 }
 
 test('packaged Windows Tavern follows the host scheme while saving independent chat palettes',
-  { timeout: 25000, skip: !PRISM_WINDOWS_PLUGIN }, async t => {
+  { timeout: 45000, skip: !PRISM_WINDOWS_PLUGIN }, async t => {
     assert.ok(PRISM_CHROME && PRISM_TEST_TMP && PRISM_LEGACY_TAVERN,
       'Set PRISM_CHROME, PRISM_TEST_TMP, and PRISM_LEGACY_TAVERN for the Tavern test.');
     const [windowsHtml, legacyHtml] = await Promise.all([
@@ -605,42 +611,177 @@ test('packaged Windows Tavern follows the host scheme while saving independent c
     const root = await mkdtemp(join(PRISM_TEST_TMP, 'prism-tavern-ui-'));
     const { send, evaluate } = await openRenderer(t, root, windowsPage);
     const inTavern = fn => evaluate(`(${fn})(document.querySelector('iframe')?.contentDocument)`);
-    const media = value => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+    const media = (scheme, motion = 'no-preference') => send('Emulation.setEmulatedMedia', { features: [
+      { name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: motion },
+    ] });
     const isTheme = theme => evaluate(`document.querySelector('iframe')?.contentDocument?.documentElement.dataset.theme === '${theme}'`);
-    const choose = theme => evaluate(`
-      document.querySelector('iframe').contentDocument.querySelector('input[name="theme"][value="${theme}"]').click();
+    const click = selector => evaluate(`
+      document.querySelector('iframe').contentDocument.querySelector(${JSON.stringify(selector)}).click();
       true;
     `);
+    const select = (name, value) => click(`input[name="${name}"][value="${value}"]`);
+    const choose = theme => select('theme', theme);
+    const saved = (name, value) => eventually(() => evaluate(`fixture.preference('${name}') === ${JSON.stringify(value)}`));
+    const hint = id => evaluate(`document.querySelector('iframe').contentDocument.getElementById('${id}').textContent`);
+    const disabled = selector => evaluate(`document.querySelector('iframe').contentDocument.querySelector(${JSON.stringify(selector)}).matches(':disabled')`);
+    const resize = async (width, height, mode) => {
+      await evaluate(`fixture.resize(${width}, ${height}, '${mode}'); true;`);
+      await eventually(() => evaluate(`document.querySelector('iframe').contentWindow.innerWidth === ${width} &&
+        document.querySelector('iframe').contentWindow.innerHeight === ${height}`));
+    };
+    const screenshot = async name => {
+      if (!PRISM_RENDERER_EVIDENCE) return;
+      const clip = await evaluate(`(() => {
+        const bounds = document.querySelector('iframe').getBoundingClientRect();
+        return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, scale: 1 };
+      })()`);
+      const { data } = await send('Page.captureScreenshot', { format: 'png', clip });
+      await writeFile(join(PRISM_RENDERER_EVIDENCE, name + '.png'), Buffer.from(data, 'base64'));
+    };
     await media('dark');
     await eventually(() => inTavern(d => d?.querySelector('input[name=theme]:enabled')?.checked));
     await eventually(() => isTheme('obsidian'));
-    await evaluate(`fixture.changeHostTheme('light'); true;`);
+    await click('#tab-settings');
+    assert.match(await hint('theme-application'), /按 ChatGPT 的明暗外观适配/);
+    await media('light');
     await eventually(() => isTheme('crystal'));
-    await inTavern(d => { d.querySelector('#tab-settings').click(); return true; });
+    assert.doesNotMatch(await hint('dark-aura-style-description'), /宿主报告/);
+
     const appearance = () => inTavern(d => {
       const style = d.defaultView.getComputedStyle.bind(d.defaultView);
       return {
         base: style(d.documentElement).backgroundColor,
         aura: style(d.body, '::before').backgroundImage,
+        card: style(d.querySelector('.settings-card')).backgroundColor,
+        track: style(d.querySelector('.setting-segments')).backgroundColor,
         radii: ['.settings-card', '.scene-preset-btn', '.setting-segments', '.setting-segments span', '.view-tabs', '.view-tabs [role=tab]']
           .map(selector => style(d.querySelector(selector)).borderRadius),
         stageRadii: ['[data-ag-stage-frame]', '[data-ag-stage-slot]'].map(selector => style(d.querySelector(selector)).borderRadius),
-        dimmed: d.querySelector('[data-dark-aura-row]').hasAttribute('data-disabled'),
       };
     });
-    const initial = await appearance();
-    assert.deepEqual(initial.radii, ['14px', '12px', '10px', '7px', '10px', '7px']);
-    assert.deepEqual(initial.stageRadii, ['12px', '10px']);
-    assert.equal(initial.dimmed, true);
-    for (const theme of ['obsidian', 'warm', 'crystal', 'alabaster', 'host', 'auto']) {
-      await choose(theme);
-      await eventually(() => evaluate(`fixture.theme() === '${theme}'`));
-      assert.equal(await inTavern(d => d.querySelector('input[name=theme]:checked').value), theme);
-      assert.deepEqual(await appearance(), initial);
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 852, mobile: false, deviceScaleFactor: 1 });
+    for (const [scheme, mediaScheme, panelTheme, card, track] of [
+      ['light', 'dark', 'crystal', 'rgb(255, 255, 255)', 'rgb(241, 241, 243)'],
+      ['dark', 'light', 'obsidian', 'rgb(19, 20, 24)', 'rgb(13, 14, 18)'],
+    ]) {
+      await media(mediaScheme);
+      await evaluate(`fixture.changeHostTheme('${scheme}'); true;`);
+      await eventually(() => isTheme(panelTheme));
+      const initial = await appearance();
+      assert.equal(initial.card, card);
+      assert.equal(initial.track, track);
+      assert.deepEqual(initial.radii, ['14px', '12px', '10px', '7px', '10px', '7px']);
+      assert.deepEqual(initial.stageRadii, ['12px', '10px']);
+      for (const theme of ['obsidian', 'warm', 'crystal', 'alabaster', 'host', 'auto']) {
+        await choose(theme);
+        await saved('theme', theme);
+        assert.equal(await inTavern(d => d.querySelector('input[name=theme]:checked').value), theme);
+        assert.deepEqual(await appearance(), initial);
+      }
+      assert.match(await hint('theme-application'), scheme === 'light' ? /按宿主报告的浅色/ : /按宿主报告的深色/);
+      await choose('crystal');
+      await saved('theme', 'crystal');
+      assert.match(await hint('theme-application'), scheme === 'light' ? /浅色版本/ : /深色版本/);
+      await resize(1388, 762, 'fullscreen');
+      assert.equal(await isTheme(panelTheme), true);
+      await screenshot(`tavern-${scheme}-1388`);
     }
-    await evaluate(`fixture.changeHostTheme('dark'); fixture.holdSave(); true;`);
+
+    for (const [width, height, mode] of [[1100, 762, 'fullscreen'], [420, 480, 'inline'], [350, 480, 'inline']]) {
+      await resize(width, height, mode);
+      const layout = await inTavern(d => {
+        const group = d.querySelector('#theme-title').closest('[role="radiogroup"]');
+        const rows = Array.from(group.querySelectorAll('.setting-segments'), row =>
+          Array.from(row.querySelectorAll('input'), input => input.value));
+        const spectrum = d.querySelector('.spectrum-segments span');
+        return {
+          rows,
+          groups: group.querySelectorAll('[role="radiogroup"]').length,
+          label: d.getElementById(group.getAttribute('aria-labelledby')).textContent,
+          dot: d.defaultView.getComputedStyle(spectrum, '::before').width,
+          overflow: d.documentElement.scrollWidth > d.defaultView.innerWidth,
+        };
+      });
+      assert.deepEqual(layout, {
+        rows: [['auto', 'host', 'obsidian', 'warm', 'crystal', 'alabaster']], groups: 0,
+        label: '主题配色', dot: '8px', overflow: false,
+      });
+      if (width === 420) await screenshot('tavern-dark-420');
+    }
+    await choose('warm');
+    await saved('theme', 'warm');
+    await inTavern(d => { d.querySelector('input[name=theme]:checked').focus(); return true; });
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    await saved('theme', 'crystal');
+    assert.deepEqual(await inTavern(d => Array.from(d.querySelectorAll('input[name=theme]:checked'), input => input.value)), ['crystal']);
+    assert.equal(await inTavern(d => d.activeElement.value), 'crystal');
+
+    await click('#chat-background');
+    await saved('backgroundRipples', false);
+    assert.equal(await inTavern(d => Array.from(d.querySelectorAll('[data-background-controls] input')).every(input => input.matches(':disabled'))), true);
+    await select('ambientGlow', 0);
+    assert.equal(await evaluate(`fixture.preference('ambientGlow')`), 35);
+    assert.match(await hint('theme-application'), /配色和光谱仍可预设/);
+    assert.equal(await disabled('input[name=theme]:checked'), false);
+    await click('#chat-background');
+    await saved('backgroundRipples', true);
+    await select('ambientGlow', 0);
+    await saved('ambientGlow', 0);
+    assert.match(await hint('dark-aura-style-description'), /氛围光已关闭，可预设/);
+    assert.match(await hint('dark-glow-description'), /氛围光已关闭，可预设/);
+    await select('darkAuraStyle', 'neon');
+    await saved('darkAuraStyle', 'neon');
+    await select('darkGlowRange', 'wide');
+    await saved('darkGlowRange', 'wide');
+    await select('ambientGlow', 100);
+    await saved('ambientGlow', 100);
+    await evaluate(`fixture.changeHostTheme('light'); true;`);
+    await eventually(() => isTheme('crystal'));
+    assert.match(await hint('dark-aura-style-description'), /宿主报告为浅色，可预设/);
+    assert.equal(await inTavern(d => {
+      const control = d.querySelector('input[name=darkAuraStyle]:checked');
+      const group = control.closest('.settings-row');
+      return control.value === 'neon' && !control.matches(':disabled') && !group.hasAttribute('aria-disabled') &&
+        d.defaultView.getComputedStyle(group).opacity === '1';
+    }), true);
+    await evaluate(`fixture.changeHostTheme('dark'); true;`);
     await eventually(() => isTheme('obsidian'));
-    assert.equal((await appearance()).dimmed, false);
+    await select('accentTone', 'cobalt');
+    await saved('accentTone', 'cobalt');
+    assert.match(await hint('dark-aura-style-description'), /切回「随主题」/);
+    assert.doesNotMatch(await hint('dark-glow-description'), /可预设/);
+    assert.equal(await disabled('input[name=darkGlowRange]:checked'), false);
+
+    await select('rippleTrigger', 'typing');
+    await saved('rippleTrigger', 'typing');
+    assert.match(await hint('pointer-aura-description'), /波纹仅由打字触发，可预设/);
+    await click('#pointer-aura');
+    await saved('pointerAura', true);
+    await select('rippleTrigger', 'both');
+    await saved('rippleTrigger', 'both');
+    await select('rippleStrength', 'off');
+    await saved('rippleStrength', 'off');
+    assert.match(await hint('pointer-aura-description'), /波纹强度已关闭，可预设/);
+    await select('rippleStrength', 'subtle');
+    await saved('rippleStrength', 'subtle');
+    await media('dark', 'reduce');
+    await eventually(async () => /系统正在减弱动画，可预设/.test(await hint('pointer-aura-description')));
+    assert.equal(await disabled('#ignore-reduced-motion'), false);
+    await click('#ignore-reduced-motion');
+    await saved('ignoreReducedMotion', true);
+    assert.doesNotMatch(await hint('pointer-aura-description'), /可预设/);
+    await click('#motion');
+    await saved('reducedMotion', true);
+    assert.equal(await disabled('input[name=targetFps]:checked'), true);
+    assert.equal(await disabled('#ignore-reduced-motion'), true);
+    assert.match(await hint('pointer-aura-description'), /已开启减少动态效果，可预设/);
+    assert.equal(await disabled('#pointer-aura'), false);
+    await click('#motion');
+    await saved('reducedMotion', false);
+
+    await evaluate('fixture.holdSave(); true;');
     await choose('warm');
     await eventually(() => evaluate('fixture.saveIsHeld()'));
     await choose('obsidian');

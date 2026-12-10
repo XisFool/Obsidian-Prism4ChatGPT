@@ -33,7 +33,7 @@ const booleanSettings = {
 const enumSettings = {
   theme: {
     title: '主题配色',
-    description: '调整聊天背景与光效配色。“宿主原色”保留 ChatGPT 底色。',
+    description: '聊天背景与光效按 ChatGPT 明暗适配。随系统优先跟随 ChatGPT 外观，宿主原色保留底色和已启用的光效。',
     options: [['auto', '随系统'], ['host', '宿主原色'], ['obsidian', '深空黑曜'], ['warm', '暖炭玄岩'], ['crystal', '白昼冷晶'], ['alabaster', '暖白画册']],
   },
   ambientGlow: {
@@ -43,7 +43,7 @@ const enumSettings = {
   },
   darkAuraStyle: {
     title: '深色极光风格',
-    description: '在深色外观下选择地平线极光着色风格。',
+    description: '在 ChatGPT 深色外观下生效。手选光效色调优先。',
     options: [['prism', '极夜琉纱'], ['neon', '幽邃光晕']],
   },
   darkGlowRange: {
@@ -53,7 +53,7 @@ const enumSettings = {
   },
   accentTone: {
     title: '波纹光谱色调',
-    description: '自定义字符与波纹的色彩光谱。',
+    description: '调整聊天背景中的字符光效、极光与波纹色调。',
     options: [['follow', '随主题'], ['cobalt', '钴蓝'], ['iris', '虹彩'], ['amber', '琥珀'], ['mono', '单色']],
   },
   rippleStrength: {

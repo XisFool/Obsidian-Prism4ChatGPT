@@ -378,15 +378,19 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
 }
 
 [data-prism-windows] #prism-settings {
+  --settings-card-bg: #131418;
   --settings-line: color-mix(in srgb, var(--ink) 12%, transparent);
-  --segment-track: color-mix(in srgb, var(--base) 73%, black);
-  --segment-selected: color-mix(in srgb, var(--panel) 91%, var(--ink));
+  --segment-track: #0d0e12;
+  --segment-selected: #2b2d34;
+  --segment-selected-border: color-mix(in srgb, var(--ink) 22%, transparent);
   min-width: 0;
 }
 
 [data-prism-windows]:is([data-theme="crystal"], [data-theme="alabaster"]) #prism-settings {
-  --segment-track: color-mix(in srgb, var(--base) 88%, var(--ink));
-  --segment-selected: var(--surface);
+  --settings-card-bg: #fff;
+  --segment-track: #f1f1f3;
+  --segment-selected: #fff;
+  --segment-selected-border: color-mix(in srgb, var(--ink) 18%, transparent);
 }
 
 [data-prism-windows] .settings-heading {
@@ -405,15 +409,10 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
 }
 
 [data-prism-windows] #prism-settings .settings-card {
-  background: color-mix(in srgb, var(--base) 96%, var(--ink));
-  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--settings-card-bg);
+  border: 1px solid var(--settings-line);
   border-radius: 14px;
   padding-inline: 12px;
-}
-
-[data-prism-windows]:is([data-theme="crystal"], [data-theme="alabaster"]) #prism-settings .settings-card {
-  background: color-mix(in srgb, white 78%, var(--base));
-  border-color: var(--settings-line);
 }
 
 [data-prism-windows] #prism-settings .scene-card {
@@ -477,10 +476,6 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
   border-block-start: 1px solid var(--settings-line);
 }
 
-[data-prism-windows] .settings-row[data-disabled] {
-  opacity: 0.48;
-}
-
 [data-prism-windows] .setting-copy {
   display: grid;
   gap: 1px;
@@ -514,6 +509,7 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
   gap: 2px;
   max-width: 100%;
   padding: 3px;
+  border: 1px solid var(--settings-line);
   border-radius: 10px;
   background: var(--segment-track);
 }
@@ -548,6 +544,27 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
   cursor: pointer;
 }
 
+[data-prism-windows] .spectrum-segments span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+[data-prism-windows] .spectrum-segments span::before {
+  content: '';
+  inline-size: 8px;
+  block-size: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--spectrum-dot, var(--accent));
+}
+
+[data-prism-windows] .spectrum-segments [value="cobalt"] + span { --spectrum-dot: #5083ef; }
+[data-prism-windows] .spectrum-segments [value="iris"] + span { --spectrum-dot: #a58af8; }
+[data-prism-windows] .spectrum-segments [value="amber"] + span { --spectrum-dot: #e69a26; }
+[data-prism-windows] .spectrum-segments [value="mono"] + span { --spectrum-dot: #929daf; }
+
 [data-prism-windows] .setting-segments input:enabled:not(:checked) + span:hover {
   color: var(--ink);
 }
@@ -564,7 +581,7 @@ input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
 
 [data-prism-windows] .setting-segments input:checked + span {
   background: var(--segment-selected);
-  border-color: var(--settings-line);
+  border-color: var(--segment-selected-border);
   color: var(--ink);
   font-weight: 650;
 }
