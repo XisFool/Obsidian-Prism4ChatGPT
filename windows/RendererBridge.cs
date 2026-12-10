@@ -5,8 +5,8 @@ using static CdpTransport;
 
 internal static class RendererBridge
 {
-    private const string Root = "globalThis.__prismChatGptWindows";
-    private const string AppPage = "location.protocol === 'app:' && location.hostname === '-' && location.pathname === '/index.html'";
+    internal const string Root = "globalThis.__prismChatGptWindows";
+    internal const string AppPage = "location.protocol === 'app:' && location.hostname === '-' && location.pathname === '/index.html'";
 
     public static async Task RunAsync(LocalHost host, string preferences, CancellationToken stop)
     {
@@ -20,6 +20,7 @@ internal static class RendererBridge
         using var startup = CancellationTokenSource.CreateLinkedTokenSource(stop);
         startup.CancelAfter(TimeSpan.FromSeconds(35));
         var activeStop = startup.Token;
+        var appearance = new HostAppearance(preferences);
 
         bool Verified() => !host.Exited && host.VerifyProcess() && TcpListenerOwner.IsLoopbackOnly(port, host.Pid);
 
@@ -48,8 +49,8 @@ internal static class RendererBridge
                                     if (await FindPageAsync(http, port, activeStop) != target) break;
                                     selection.Restart();
                                 }
-                                string snapshot = ReadSnapshot(preferences);
-                                var refreshed = await page.EvaluateAsync($"({AppPage}) && {Root}?.refresh({snapshot}) === true", activeStop);
+                                var snapshot = ReadSnapshot(preferences);
+                                var refreshed = await page.EvaluateAsync($"({AppPage}) && {Root}?.refresh({JsonSerializer.Serialize(snapshot)}) === true", activeStop);
                                 bool mounted = refreshed.ValueKind == JsonValueKind.True ||
                                     (await page.EvaluateAsync(mount, activeStop)).ValueKind == JsonValueKind.True;
                                 if (mounted && activeStop == startup.Token)
@@ -58,6 +59,7 @@ internal static class RendererBridge
                                     startup.CancelAfter(Timeout.InfiniteTimeSpan);
                                     activeStop = stop;
                                 }
+                                if (mounted && snapshot is { } settings) await appearance.ApplyAsync(page, settings, activeStop);
                                 await Task.Delay(500, activeStop);
                             }
                         }
@@ -82,16 +84,15 @@ internal static class RendererBridge
         }
     }
 
-    private static string ReadSnapshot(string filename)
+    private static JsonElement? ReadSnapshot(string filename)
     {
         try
         {
             using var file = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (file.Length is <= 0 or > 65_536) return "null";
+            if (file.Length is <= 0 or > 65_536) return null;
             using var value = JsonDocument.Parse(file, new JsonDocumentOptions { MaxDepth = 6 });
-            if (value.RootElement.ValueKind != JsonValueKind.Object) return "null";
-            return JsonSerializer.Serialize(value.RootElement);
+            return value.RootElement.ValueKind == JsonValueKind.Object ? value.RootElement.Clone() : null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return "null"; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 }

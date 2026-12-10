@@ -359,15 +359,19 @@ function save(fields) {
 async function flushPreferences() {
   saving = true;
   showPreferenceStatus('正在保存阵容和偏好…');
+  let hostAppearance;
   try {
     while (Object.keys(pendingFields).length) {
       const fields = pendingFields;
       pendingFields = {};
       try {
-        const result = await app.callServerTool({ name: 'save_prism_preferences', arguments: fields });
+        const syncHostAppearance = windowsEdition && Object.hasOwn(fields, 'theme');
+        const args = syncHostAppearance ? { ...fields, syncHostAppearance: true } : fields;
+        const result = await app.callServerTool({ name: 'save_prism_preferences', arguments: args });
         const next = readSnapshot(result);
         if (!next) throw new Error('Invalid preference snapshot');
         confirmedState = next;
+        if (syncHostAppearance) hostAppearance = result.structuredContent.hostAppearance;
       } catch (error) {
         if (!Object.keys(pendingFields).length) throw error;
         pendingFields = mergePatches(fields, pendingFields);
@@ -375,7 +379,10 @@ async function flushPreferences() {
       state = applyPreferencePatch(confirmedState, pendingFields);
       render();
     }
-    showPreferenceStatus(windowsEdition ? '已保存。' : '阵容和偏好已保存。');
+    if (hostAppearance === 'applied') showPreferenceStatus('已保存并应用 ChatGPT 外观。');
+    else if (hostAppearance === 'failed') showPreferenceStatus('配色已保存。应用 ChatGPT 外观失败，请重试。', true);
+    else if (hostAppearance === 'unavailable') showPreferenceStatus('配色已保存。请确认 Prism 已启用，然后重新点选配色以应用 ChatGPT 外观。', true);
+    else showPreferenceStatus(windowsEdition ? '已保存。' : '阵容和偏好已保存。');
   } catch {
     state = confirmedState;
     showPreferenceStatus(windowsEdition ? '保存失败，已恢复上次设置。请重新调整。' : '保存失败。请重试。', true);
@@ -423,6 +430,11 @@ enabled?.addEventListener('change', () => save({ enabled: enabled.checked }));
 background?.addEventListener('change', () => save({ backgroundRipples: background.checked }));
 pointerAura?.addEventListener('change', () => save({ pointerAura: pointerAura.checked }));
 for (const option of radioOptions) {
+  if (windowsEdition && option.name === 'theme' && option.value !== 'auto') {
+    option.addEventListener('click', () => {
+      if (state.theme === option.value) save({ theme: option.value });
+    });
+  }
   option.addEventListener('change', () => save({
     [option.name]: option.name === 'ambientGlow' ? Number(option.value) : option.value,
   }));

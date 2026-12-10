@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
@@ -229,4 +230,36 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
   const reopened = await connect();
   assert.deepEqual((await call(reopened, 'read_prism_preferences')).state, expected);
   assert.deepEqual(JSON.parse(await readFile(currentFile, 'utf8')), expected);
+
+  const receipt = join(local, 'PrismChatGPTWindows', 'host-appearance.json');
+  const readRequest = async () => JSON.parse(await readFile(currentFile, 'utf8')).hostAppearanceRequest;
+  let previousId;
+  for (const [theme, mode] of [
+    ['obsidian', 'dark'], ['warm', 'dark'], ['warm', 'dark'],
+    ['crystal', 'light'], ['alabaster', 'light'], ['host', 'restore'],
+  ]) {
+    const saving = call(first, 'save_prism_preferences', { theme, syncHostAppearance: true });
+    const acknowledge = async () => {
+      let request;
+      for (let attempt = 0; attempt < 80; attempt++) {
+        request = await readRequest();
+        if (request && request.id !== previousId) break;
+        await delay(20);
+      }
+      assert.ok(request && request.id !== previousId);
+      assert.equal(request.mode, mode);
+      previousId = request.id;
+      await call(second, 'save_prism_preferences', { backgroundRipples: true });
+      assert.deepEqual(await readRequest(), request);
+      await writeFile(receipt + '.tmp', JSON.stringify({ requestId: request.id, status: 'applied' }));
+      await rename(receipt + '.tmp', receipt);
+    };
+    const [saved] = await Promise.all([saving, acknowledge()]);
+    assert.equal(saved.state.theme, theme);
+    assert.equal(saved.hostAppearance, 'applied');
+  }
+  const automatic = await call(first, 'save_prism_preferences', { theme: 'auto', syncHostAppearance: true });
+  assert.equal(automatic.state.theme, 'auto');
+  assert.equal(automatic.hostAppearance, undefined);
+  assert.equal(await readRequest(), undefined);
 });

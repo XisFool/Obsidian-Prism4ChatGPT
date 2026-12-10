@@ -5,6 +5,14 @@ import { setTimeout as delay } from 'node:timers/promises';
 import lock from 'proper-lockfile';
 import { applyPreferencePatch, defaults, validateSnapshot, windowsDefaults, validateWindowsSnapshot } from '../../../shared/settings.cjs';
 
+const hostModes = { obsidian: 'dark', warm: 'dark', crystal: 'light', alabaster: 'light', host: 'restore' };
+
+function pendingAppearanceRequest(value) {
+  if (!value || typeof value.id !== 'string' || !['dark', 'light', 'restore'].includes(value.mode) ||
+      !Number.isSafeInteger(value.expiresAt) || Date.now() >= value.expiresAt) return undefined;
+  return { id: value.id, mode: value.mode, expiresAt: value.expiresAt };
+}
+
 export function preferenceStore(directory, legacyDirectory) {
   const filename = join(directory, 'preferences.json');
   const initial = legacyDirectory ? windowsDefaults : defaults;
@@ -14,7 +22,11 @@ export function preferenceStore(directory, legacyDirectory) {
     try {
       const raw = JSON.parse(await readFile(path, 'utf8'));
       const state = validator(raw);
-      return { state, migrated: Boolean(state?.focusDefaultsRevision && state.focusDefaultsRevision !== raw.focusDefaultsRevision) };
+      return {
+        state,
+        migrated: Boolean(state?.focusDefaultsRevision && state.focusDefaultsRevision !== raw.focusDefaultsRevision),
+        hostAppearanceRequest: legacyDirectory && state ? pendingAppearanceRequest(raw.hostAppearanceRequest) : undefined,
+      };
     } catch (error) {
       if (error.code === 'ENOENT') return null;
       if (error instanceof SyntaxError) return { state: null };
@@ -24,7 +36,7 @@ export function preferenceStore(directory, legacyDirectory) {
 
   async function load() {
     const record = await readFileState(filename, validate);
-    return record && { state: record.state ?? initial, repaired: !record.state, migrated: record.migrated };
+    return record && { ...record, state: record.state ?? initial, repaired: !record.state };
   }
 
   async function withLock(operation) {
@@ -41,12 +53,13 @@ export function preferenceStore(directory, legacyDirectory) {
     }
   }
 
-  async function write(state) {
+  async function write(state, hostAppearanceRequest) {
     const temp = join(directory, `.preferences-${randomUUID()}.tmp`);
     const handle = await open(temp, 'wx', 0o600);
     try {
       try {
-        await handle.writeFile(JSON.stringify(state, null, 2) + '\n');
+        const document = hostAppearanceRequest ? { ...state, hostAppearanceRequest } : state;
+        await handle.writeFile(JSON.stringify(document, null, 2) + '\n');
         await handle.sync();
       } finally {
         await handle.close();
@@ -79,19 +92,21 @@ export function preferenceStore(directory, legacyDirectory) {
     return withLock(async () => {
       const existing = await load();
       const state = existing?.state ?? await migrate();
-      if (!existing || existing.migrated) await write(state);
+      if (!existing || existing.migrated) await write(state, existing?.hostAppearanceRequest);
       return { state, repaired: existing?.repaired ?? false };
     });
   }
 
-  async function update(patch) {
+  async function update(patch, syncHostAppearance = false) {
     return withLock(async () => {
       const previous = await load();
       const base = previous?.state ?? (legacyDirectory ? await migrate() : initial);
       const state = validate(applyPreferencePatch(base, patch));
       if (!state) throw new Error('Invalid Prism preferences');
-      await write(state);
-      return { state, repaired: previous?.repaired ?? false };
+      const mode = legacyDirectory && syncHostAppearance ? hostModes[patch.theme] : undefined;
+      const request = mode ? { id: randomUUID(), mode, expiresAt: Date.now() + 6500 } : undefined;
+      await write(state, Object.hasOwn(patch, 'theme') ? request : previous?.hostAppearanceRequest);
+      return { state, repaired: previous?.repaired ?? false, ...(request && { request }) };
     });
   }
 

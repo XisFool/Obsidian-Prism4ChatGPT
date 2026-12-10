@@ -523,9 +523,11 @@ function runTavernHost(initial, edition) {
   const key = 'prism-fixture-' + edition;
   let state = JSON.parse(sessionStorage.getItem(key)) ?? initial;
   let pendingSave, holdNextSave, failNextSave;
+  const appearanceRequests = [];
   const post = message => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...message }, location.origin);
   window.fixture = {
     theme: () => state.theme,
+    appearanceRequests: () => appearanceRequests,
     preference: name => state[name],
     changeHostTheme: theme => post({ method: 'ui/notifications/host-context-changed', params: { theme } }),
     resize: (width, height, displayMode) => {
@@ -566,9 +568,15 @@ function runTavernHost(initial, edition) {
           break;
         }
         const save = () => {
-          state = { ...state, ...request.params.arguments };
+          const { syncHostAppearance, ...preferences } = request.params.arguments;
+          state = { ...state, ...preferences };
           sessionStorage.setItem(key, JSON.stringify(state));
-          reply(snapshot());
+          const result = snapshot();
+          if (syncHostAppearance) {
+            appearanceRequests.push(preferences.theme);
+            if (preferences.theme !== 'auto') result.structuredContent.hostAppearance = 'applied';
+          }
+          reply(result);
         };
         if (holdNextSave) {
           holdNextSave = false;
@@ -687,6 +695,11 @@ test('packaged Windows Tavern follows the host scheme while saving independent c
       assert.equal(await isTheme(panelTheme), true);
       await screenshot(`tavern-${scheme}-1388`);
     }
+    const previousRequests = await evaluate('fixture.appearanceRequests().length');
+    await choose('crystal');
+    await eventually(() => evaluate(`fixture.appearanceRequests().length === ${previousRequests + 1}`));
+    assert.equal(await evaluate('fixture.appearanceRequests().at(-1)'), 'crystal');
+    assert.match(await hint('preference-status'), /已保存并应用 ChatGPT 外观/);
 
     for (const [width, height, mode] of [[1100, 762, 'fullscreen'], [420, 480, 'inline'], [350, 480, 'inline']]) {
       await resize(width, height, mode);

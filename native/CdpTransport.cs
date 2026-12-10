@@ -69,8 +69,8 @@ internal static class CdpTransport
         private readonly byte[] buffer = new byte[8192];
         private int requestId;
 
-        public async Task<JsonElement> EvaluateAsync(string expression, CancellationToken stop = default) => Value(await RequestAsync("Runtime.evaluate",
-            new { expression, returnByValue = true, silent = true }, stop));
+        public async Task<JsonElement> EvaluateAsync(string expression, CancellationToken stop = default, bool awaitPromise = false) => Value(await RequestAsync("Runtime.evaluate",
+            new { expression, returnByValue = true, silent = true, awaitPromise }, stop));
 
         public async Task<string?> EvaluateHandleAsync(string expression)
         {

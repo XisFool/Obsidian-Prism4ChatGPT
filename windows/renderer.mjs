@@ -1,5 +1,6 @@
 import { createPets } from '../native/suite-pets.mjs';
 import { createBackground } from './background.mjs';
+import { hostAppearance } from './host-appearance.mjs';
 import { windowsDefaults, validateWindowsSnapshot } from '../shared/settings.cjs';
 
 const instanceKey = '__prismChatGptWindows';
@@ -118,6 +119,7 @@ export function mount() {
   }
 
   const api = {
+    hostAppearance: mode => disposed ? null : hostAppearance(mode),
     refresh(snapshot) {
       if (disposed) return false;
       preferences = validateWindowsSnapshot(snapshot) ?? preferences;

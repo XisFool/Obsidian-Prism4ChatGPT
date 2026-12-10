@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import actors from '../../../vendor/prism/dual-mascot-rig.js';
 import {
@@ -19,7 +20,8 @@ const windowsEdition = typeof __PRISM_WINDOWS__ !== 'undefined' && __PRISM_WINDO
 const identity = { name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.10' : '0.1.2' };
 const uri = `ui://prism/tavern-v${identity.version}.html`;
 const server = new McpServer(identity);
-const store = preferenceStore(preferenceDirectory(windowsEdition), windowsEdition ? preferenceDirectory() : undefined);
+const directory = preferenceDirectory(windowsEdition);
+const store = preferenceStore(directory, windowsEdition ? preferenceDirectory() : undefined);
 const appOnly = { ui: { visibility: ['app'] } };
 const noSideEffects = { readOnlyHint: true, openWorldHint: false };
 const localWrite = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -107,9 +109,25 @@ async function readPreferences() {
   }
 }
 
-async function savePreferences(patch) {
+async function waitForHostAppearance(request, signal) {
+  const filename = join(directory, 'host-appearance.json');
+  while (Date.now() < request.expiresAt && !signal?.aborted) {
+    try {
+      const state = JSON.parse(await readFile(filename, 'utf8'));
+      if (state.requestId === request.id && ['applied', 'failed'].includes(state.status)) return state.status;
+    } catch (error) {
+      if (error.code !== 'ENOENT') return 'failed';
+    }
+    await delay(125);
+  }
+  return 'unavailable';
+}
+
+async function savePreferences(patch, syncHostAppearance = false, signal) {
   try {
-    return result('Prism settings saved locally.', await store.update(patch));
+    const { request, ...saved } = await store.update(patch, syncHostAppearance);
+    if (request) saved.hostAppearance = await waitForHostAppearance(request, signal);
+    return result('Prism settings saved locally.', saved);
   } catch {
     return result('Could not save local Prism preferences.', { reason: 'write-failed' }, true);
   }
@@ -291,11 +309,12 @@ registerAppTool(server, 'save_prism_preferences', {
       pointerAura: z.boolean().optional(),
       ignoreReducedMotion: z.boolean().optional(),
       targetFps: z.enum(targetFpsOptions).optional(),
+      syncHostAppearance: z.literal(true).optional(),
     }),
-  }).refine(patch => Object.keys(patch).length > 0),
+  }).refine(patch => Object.keys(patch).length > 0 && (!patch.syncHostAppearance || patch.theme !== undefined)),
   annotations: localWrite,
   _meta: appOnly,
-}, savePreferences);
+}, ({ syncHostAppearance, ...patch }, { signal }) => savePreferences(patch, syncHostAppearance, signal));
 
 if (!windowsEdition) registerAppTool(server, 'start_prism_companion', {
   description: 'Start the installed Windows companion in response to a Tavern button press.',
