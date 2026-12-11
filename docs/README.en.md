@@ -34,6 +34,14 @@ Each fixed palette also switches ChatGPT's overall color mode. The six screensho
 
 After installing, choose **Explore → 打开酒馆 → 外观与波纹** in Codex to try the themes.
 
+### Full Optics in Action
+
+Choose **全效光学 (Full Optics)** under **外观与波纹 → 场景预设** in the Tavern, then click an empty spot in the chat. Both screenshots show a ripple spreading across the same empty Codex page with ambient light set to 100%.
+
+| Deep Space Obsidian · Blue-green aurora and a multicolored character ripple | Daylight Crystal · Blue-violet glow and a multicolored character ripple |
+| --- | --- |
+| ![Full Optics on Deep Space Obsidian](../assets/screenshots/preview14/full-optics-obsidian.webp) | ![Full Optics on Daylight Crystal](../assets/screenshots/preview14/full-optics-crystal.webp) |
+
 ## Features and Preview
 
 ### Themes, Aurora, and Chat Background

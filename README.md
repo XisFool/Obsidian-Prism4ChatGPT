@@ -36,6 +36,14 @@
 
 安装后从 Codex 左侧「探索 → 打开酒馆 → 外观与波纹」试用这些配色。
 
+### 全效光学场景
+
+在酒馆的「外观与波纹 → 场景预设」选「全效光学」，再点击聊天空白处。下面两张图取自同一个空白 Codex 页面，展示 100% 氛围光下扩散的彩色波纹，以及深浅配色中的背景光。
+
+| 深空黑曜 · 蓝绿极光和彩色字符波纹 | 白昼冷晶 · 蓝紫光晕和彩色字符波纹 |
+| --- | --- |
+| ![深空黑曜全效光学实拍](./assets/screenshots/preview14/full-optics-obsidian.webp) | ![白昼冷晶全效光学实拍](./assets/screenshots/preview14/full-optics-crystal.webp) |
+
 ## 与原项目的关系和功能范围
 
 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 是 RMvdesi 和贡献者为 Google Antigravity 开发的界面套件；[Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH) 将其适配到 DeepSeek Harness。本项目参考并复用上游部分代码和设计，针对 Windows 版 ChatGPT 的 Codex 模式做了适配，功能和安装方式与原项目不同。
