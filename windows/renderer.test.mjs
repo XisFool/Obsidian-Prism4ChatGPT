@@ -20,7 +20,7 @@ const fixture = `<!doctype html><html class="dark"><meta charset="utf-8"><style>
   #content { flex:1; min-height:0; width:min(100%,760px); overflow:auto; align-content:center; text-align:center }
   #content:has(article) { align-content:start }
   article { min-height:1100px; padding:30px }
-  .ComposerLayoutBody_fixture { padding:16px; box-sizing:border-box; background:#353945;
+  .ComposerLayoutBody_fixture { position:relative; padding:16px; box-sizing:border-box; background:#353945;
     width:620px; border-radius:18px; margin-bottom:75px; border:1px solid #616577 }
   .ProseMirror { min-height:25px; outline-offset:5px }
 </style><div id="shell"><aside>示例工作区</aside><main><div id="content"><h1>今天一起做什么？</h1></div>
@@ -139,6 +139,38 @@ test('isolated renderer paints behind native content and cleans up on each mount
   }
   const meetsGround = selector => evaluate(`(${meetsPetGround})(${JSON.stringify(selector)})`);
   assert.equal(await meetsGround('[data-composer-body]'), true);
+  const rim = `document.querySelector('[data-prism-composer-rim]')`;
+  const rimOpacity = () => evaluate(`Number(getComputedStyle(${rim}).opacity)`);
+  const edge = { x: original.left + 40, y: original.bottom - 5, width: 110, height: 5, scale: 2 };
+  const idleEdge = await screenshot(null, edge);
+  assert.equal(await rimOpacity(), 0);
+  await mouse(original.left + 90, original.bottom - 12, 'mouseMoved', 0);
+  await eventually(async () => await rimOpacity() === 0.35);
+  assert.notEqual(await screenshot(null, edge), idleEdge);
+  await screenshot('fixture-rim-left');
+  assert.equal(await evaluate(`getComputedStyle(${rim}).borderRadius`), '18px');
+  assert.equal(await evaluate(`getComputedStyle(${rim}).pointerEvents`), 'none');
+  assert.equal(await evaluate(`['.ProseMirror', '#composer button'].every(selector => {
+    const target = document.querySelector(selector);
+    const b = target.getBoundingClientRect();
+    return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === target;
+  })`), true);
+  await mouse(original.right - 90, original.bottom - 12, 'mouseMoved', 0);
+  await eventually(async () => await screenshot(null, edge) === idleEdge);
+  assert.equal(await rimOpacity(), 0.35);
+  await screenshot('fixture-rim-right');
+  assert.deepEqual(await evaluate(card), original);
+  await mouse(original.right + 30, original.bottom, 'mouseMoved', 0);
+  await eventually(async () => await rimOpacity() === 0);
+  await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({
+    ...settings.windowsDefaults, ambientGlow: 100, theme: 'warm',
+  })})`);
+  await mouse(original.left + 150, original.top + 15, 'mouseMoved', 0);
+  await eventually(async () => await rimOpacity() === 1);
+  assert.match(await evaluate(`${rim}.style.backgroundImage`), /rgb\(246, 189, 96\)/);
+  await evaluate(`window.dispatchEvent(new Event('blur'))`);
+  await eventually(async () => await rimOpacity() === 0);
+  await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify(settings.windowsDefaults)})`);
   function showComposerRail() {
     const card = document.querySelector('[data-composer-body]').getBoundingClientRect();
     const rail = document.createElement('div');
@@ -270,9 +302,11 @@ test('isolated renderer paints behind native content and cleans up on each mount
   assert.equal(await screenshot(null, area), staticPixels);
   await paintBackground({ backgroundRipples: false });
   assert.equal(await evaluate(layer + ' === null'), true);
+  assert.equal(await evaluate(`!!${rim}`), false);
 
   const typingArea = { x: original.x + 4, y: original.y - 76, width: 235, height: 70, scale: 1 };
   await paintBackground({ ambientGlow: 0, rippleStrength: 'subtle', rippleTrigger: 'typing' });
+  assert.equal(await evaluate(`!!${rim}`), false);
   assert.equal(await evaluate(`getComputedStyle(${glow}).opacity`), '0');
   const noClick = await screenshot(null, area);
   await clickBackground();
@@ -332,11 +366,15 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await screenshot('fixture-light-click-wave');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await paintBackground({ rippleStrength: 'full', ignoreReducedMotion: false });
+  await mouse(original.left + 110, original.top + 12, 'mouseMoved', 0);
+  assert.equal(await evaluate(`${rim}.style.opacity`), '0');
   const reducedPixels = await screenshot(null, area);
   await clickBackground();
   await wait(120);
   assert.equal(await screenshot(null, area), reducedPixels);
   await paintBackground({ rippleStrength: 'full', ignoreReducedMotion: true });
+  await mouse(original.left + 140, original.top + 12, 'mouseMoved', 0);
+  await eventually(() => evaluate(`${rim}.style.opacity > 0 && ${rim}.style.backgroundImage.includes('220px')`));
   await clickBackground();
   await eventually(async () => await screenshot(null, area) !== reducedPixels);
   await send('Emulation.setEmulatedMedia', { features: [] });
@@ -374,6 +412,7 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await screenshot('fixture-conversation');
   await evaluate(`globalThis.savedComposer = document.querySelector('#composer'); savedComposer.remove(); true;`);
   await eventually(() => evaluate(`document.querySelector('[data-prism-native-pets]').hidden`));
+  assert.equal(await evaluate(`!!savedComposer.querySelector('[data-prism-composer-rim]')`), false);
   assert.equal(await evaluate(`new Promise(resolve => {
     const perch = document.querySelector('[data-prism-native-pets]');
     let writes = 0;
@@ -394,6 +433,7 @@ test('isolated renderer paints behind native content and cleans up on each mount
   for (let i = 0; i < 3; i++) {
     await evaluate(`PrismWindowsBundle.mount().dispose(); true;`);
     assert.deepEqual(await evaluate(counts), [0, 0, 0]);
+    assert.equal(await evaluate(`!!${rim}`), false);
     await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify(state)})`);
     await eventually(() => evaluate(`${counts}.every(count => count === 1)`));
   }
@@ -494,8 +534,9 @@ test('isolated renderer paints behind native content and cleans up on each mount
     document.body.insertAdjacentHTML('beforeend', `
       <div id="float-shell"><div data-floating-chat-surface data-floating-chat-dock-position="bottom-right">
       <header>新聊天</header>
-      <div data-composer-placement="floating"><div class="ComposerLayoutBody_fixture">
-        <div class="ProseMirror" contenteditable="true"></div>
+      <div data-composer-placement="floating"><div class="ComposerLayoutBody_fixture"
+        data-composer-layout="multiline" data-composer-surface-variant="default">
+        <div data-composer-body><div class="ProseMirror" contenteditable="true"></div></div>
       </div></div></div></div>
       <div id="tavern-container" style="position:fixed;inset:52px 0 0 190px;z-index:20;background:#eee">
         <webview title="打开酒馆"></webview>
@@ -503,6 +544,7 @@ test('isolated renderer paints behind native content and cleans up on each mount
     return true;
   }
   await evaluate(`(${openFloatingChat.toString()})()`);
+  await eventually(() => evaluate(`${rim}?.parentElement.matches('[data-floating-chat-surface] [data-composer-layout]')`));
   await eventually(() => evaluate(`(() => {
     const pet = document.querySelector('[data-prism-native-pets]');
     const float = document.querySelector('[data-floating-chat-surface]').getBoundingClientRect();
