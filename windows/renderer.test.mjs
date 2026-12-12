@@ -560,6 +560,87 @@ test('isolated renderer paints behind native content and cleans up on each mount
   assert.deepEqual(await evaluate(counts), [0, 0, 0]);
 });
 
+test('composer light reaches the pet stage and prism bubbles preserve native text and layout', async t => {
+  const root = await mkdtemp(join(PRISM_TEST_TMP, 'prism-windows-accents-'));
+  const html = join(root, 'accents.html');
+  await writeFile(html, fixture);
+  const { send, evaluate } = await openRenderer(t, root, pathToFileURL(html).href);
+  const state = { ...settings.windowsDefaults, roster: 'r:c1', ambientGlow: 100 };
+  const bundle = await readFile(PRISM_RENDERER_BUNDLE, 'utf8');
+  const refresh = patch => evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({ ...state, ...patch })})`);
+  const move = (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await evaluate(`document.querySelector('#content').innerHTML = \`
+    <div data-user-message-bubble data-user-message-has-prompt id="prompt"
+      style="position:relative;overflow:hidden;border-radius:22px;padding:10px 16px;width:fit-content;margin:auto">
+      <a href="#example">查看这段代码</a>
+    </div>
+    <div data-user-message-bubble id="attachment">附件</div>
+    <div data-markdown-text-style="assistant-message" id="reply">回复</div>\`;
+    globalThis.bubble = document.querySelector('#prompt'); true;`);
+  const geometry = 'bubble.getBoundingClientRect().toJSON()';
+  const original = await evaluate(geometry);
+  await evaluate(`${bundle}\nPrismWindowsBundle.mount().refresh(${JSON.stringify(state)})`);
+  const heartbeat = setInterval(() => void evaluate('globalThis.__prismChatGptWindows?.refresh(null)').catch(() => {}), 750);
+  t.after(() => clearInterval(heartbeat));
+  const actor = `document.querySelector('[data-prism-native-pets]')?.shadowRoot.querySelector('.ag-v2-mascot-actor')`;
+  await eventually(() => evaluate(`${actor}?.getBoundingClientRect().width > 0`));
+  await evaluate(`Promise.all(${actor}.getAnimations().map(animation => animation.finished)).then(() => true)`);
+  // Track only the rig's source-atop light pass. Comparing whole frames
+  // would also count a blink or idle animation as a successful reflection.
+  function traceLight(actor) {
+    const ctx = actor.querySelector('canvas').getContext('2d');
+    const { clearRect, createRadialGradient } = ctx;
+    globalThis.lit = false;
+    ctx.clearRect = function (...args) { globalThis.lit = false; return clearRect.apply(this, args); };
+    ctx.createRadialGradient = function (...args) {
+      if (this.globalCompositeOperation === 'source-atop') globalThis.lit = true;
+      return createRadialGradient.apply(this, args);
+    };
+    return true;
+  }
+  await evaluate(`(${traceLight})(${actor})`);
+  const pet = await evaluate(`${actor}.getBoundingClientRect().toJSON()`);
+  const card = await evaluate(`document.querySelector('[data-composer-layout]').getBoundingClientRect().toJSON()`);
+  await move(pet.left + pet.width / 2, card.top + 16);
+  await eventually(() => evaluate('lit'));
+  await move(pet.left > card.left + card.width / 2 ? card.left + 12 : card.right - 12, card.top + 16);
+  await eventually(() => evaluate('!lit'));
+  await move(pet.left + pet.width / 2, card.top + 16);
+  await eventually(() => evaluate('lit'));
+  await move(original.left + original.width / 2, original.top + original.height / 2);
+  await eventually(() => evaluate(`!lit && getComputedStyle(bubble, '::before').opacity === '1'`));
+  assert.equal(await evaluate(`getComputedStyle(bubble, '::after').pointerEvents`), 'none');
+  assert.equal(await evaluate(`document.elementFromPoint(${original.left + original.width / 2},
+    ${original.top + original.height / 2}) === bubble.querySelector('a')`), true);
+  assert.deepEqual(await evaluate(geometry), original);
+  assert.equal(await evaluate(`['#attachment', '#reply'].every(s => getComputedStyle(document.querySelector(s)).backgroundImage === 'none')`), true);
+  assert.equal(await evaluate(`(() => {
+    const range = document.createRange();
+    range.selectNodeContents(bubble);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    return getSelection().toString().trim();
+  })()`), '查看这段代码');
+  const rim = `getComputedStyle(bubble, '::before').backgroundImage`;
+  const darkRim = await evaluate(rim);
+  assert.match(darkRim, /linear-gradient/);
+  await refresh({ accentTone: 'iris', reducedMotion: true });
+  await eventually(() => evaluate(`getComputedStyle(bubble, '::before').transitionDuration === '0s'`));
+  assert.notEqual(await evaluate(rim), darkRim);
+  await evaluate(`document.documentElement.className = 'light'; true`);
+  await eventually(() => evaluate(`getComputedStyle(bubble).backgroundColor === 'rgb(250, 251, 253)'`));
+  assert.match(await evaluate('getComputedStyle(bubble).backgroundImage'), /rgba\(0, 0, 0, 0\)/);
+  for (const patch of [{ theme: 'host' }, { ambientGlow: 0 }, { backgroundRipples: false }]) {
+    await refresh(patch);
+    await eventually(() => evaluate(`getComputedStyle(bubble).backgroundImage === 'none'`));
+    await refresh({});
+    await eventually(() => evaluate(`getComputedStyle(bubble).backgroundImage !== 'none'`));
+  }
+  await evaluate('PrismWindowsBundle.mount().dispose(); true');
+  assert.equal(await evaluate(`getComputedStyle(bubble).backgroundImage`), 'none');
+  assert.deepEqual(await evaluate(geometry), original);
+});
+
 function runTavernHost(initial, edition) {
   const frame = document.querySelector('iframe');
   const key = 'prism-fixture-' + edition;

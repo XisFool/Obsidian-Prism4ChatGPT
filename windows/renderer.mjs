@@ -81,7 +81,7 @@ const rimStops = {
     '#334155, #475569 28%, #64748b 60%, #94a3b8 88%, #94a3b800'],
 };
 
-function createComposerRim(signal) {
+function createComposerRim(signal, setPetLight) {
   const rim = document.createElement('div');
   rim.dataset.prismComposerRim = '';
   rim.setAttribute('aria-hidden', 'true');
@@ -98,6 +98,7 @@ function createComposerRim(signal) {
     cancelAnimationFrame(frame);
     frame = 0;
     pointer = null;
+    setPetLight(null);
     rim.style.opacity = '0';
   }
 
@@ -111,6 +112,8 @@ function createComposerRim(signal) {
       (!root.matches('.light, [data-theme="light"]') && scheme.matches);
     const tone = state.accentTone === 'follow'
       ? (['warm', 'alabaster'].includes(state.theme) ? 'warm' : 'default') : state.accentTone;
+    setPetLight({ clientX: pointer.clientX, clientY: pointer.clientY, dark, toneKey: tone,
+      strength: state.ambientGlow / 100 * (tone === 'mono' ? 0.62 : 1) });
     rim.style.backgroundImage = `radial-gradient(${dark ? 240 : 220}px circle at ${x}px ${y}px, ${rimStops[tone][dark ? 0 : 1]})`;
     rim.style.opacity = String(state.ambientGlow / 100 * (tone === 'mono' ? 0.58 : 1));
   }
@@ -166,7 +169,7 @@ export function mount() {
   const background = createBackground();
   const events = new AbortController();
   const { signal } = events;
-  const updateRim = createComposerRim(signal);
+  const updateRim = createComposerRim(signal, pets.setRimLight);
   let preferences = windowsDefaults;
   let disposed = false, frame = 0, lease;
   let taverns = [];

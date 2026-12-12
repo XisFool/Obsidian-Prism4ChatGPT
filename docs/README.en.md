@@ -91,6 +91,14 @@ Get-Content .\Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe.sha256
 2. Open **打开酒馆** from Codex **Explore**.
 3. Adjust the theme (system / host colors / Deep Space Obsidian / Warm Charcoal / Daylight Crystal / Warm White Album), ambient brightness, ripple strength and trigger (click and typing / click only / typing only), cursor trail and glow, and the companion lineup. Changes are saved automatically and the Tavern reports their status.
 
+### Current Source Build
+
+These effects are available when you build from current source. The download links still point to the published `0.2.0-preview.14` installer. Open Codex with **ChatGPT + Prism**, enable the chat background in the Tavern, and set ambient brightness to 35% or higher. Choose a Prism palette to see the message bubble styling as well.
+
+- Move the pointer along the inside edge of the composer. The rainbow highlight follows the pointer and fades when it leaves. Nearby companions pick up its color.
+- Hover over one of your sent messages to see its highlighted border and sheen. Text selection and links work as usual.
+- In the main Codex composer, the larger companions and mini crabs stand on the same top edge. Choose a lineup with mini crabs in the Tavern and return to the composer to see them together.
+
 ### Tavern Themes and ChatGPT Appearance
 
 Starting with `0.2.0-preview.14`, you can change ChatGPT's overall color mode from **外观与波纹** in the Tavern.

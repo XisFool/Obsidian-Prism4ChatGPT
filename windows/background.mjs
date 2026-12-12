@@ -42,9 +42,94 @@ const themes = {
   },
 };
 
+// Adapted 2026-12-12 from RMvdesi/obsidian-prism src/runtime/visual-accents.js
+// (GPL-3.0-only). Use the host's own radius, padding and text layout.
+const bubbleTones = {
+  default: {
+    dark: ['#c4deff6b, #8ebcf62e 12%, #dce6f813 36%, #dce6f808 70%, #e8b88624 90%, #f4ca9842',
+      '#d6e6ff0c, #9ac2f805 26%, transparent 56%, #eeba8405'],
+    light: ['#2563eb5c, #6366f126 14%, #0f172a0f 42%, #0f172a09 72%, #d9770626 90%, #e0823442',
+      '#3b82f608, transparent 52%, #d9770605'],
+  },
+  warm: {
+    dark: ['#f8e8d261, #e4ae8430 12%, #f5e8d612 36%, #f5e8d608 70%, #e2926629 90%, #f0a87847',
+      '#fff0dc0b, #e0986c05 26%, transparent 56%, #d9775706'],
+    light: ['#40668a52, #907a6224 14%, #2a20140f 42%, #2a201409 72%, #c2593429 90%, #c2593447',
+      '#40668a07, transparent 52%, #c2593406'],
+  },
+  cobalt: {
+    dark: ['#93c5fd70, #669df638 14%, #60a5fa16 38%, #3b82f60a 72%, #5cc6fc2e 90%, #93c5fd4a',
+      '#93c5fd0e, #669df606 28%, transparent 58%, #5cc6fc06'],
+    light: ['#2563eb66, #3b82f630 14%, #2563eb14 42%, #0f172a09 72%, #0284c72b 90%, #2563eb4a',
+      '#2563eb0a, transparent 52%, #0284c706'],
+  },
+  iris: {
+    dark: ['#ddd6fe70, #a58af838 14%, #a78bfa16 38%, #8b5cf60a 72%, #c084fc2e 90%, #ddd6fe4a',
+      '#ddd6fe0e, #a58af806 28%, transparent 58%, #c084fc06'],
+    light: ['#7c3aed66, #8b5cf630 14%, #7c3aed14 42%, #0f172a09 72%, #9333ea2b 90%, #7c3aed4a',
+      '#7c3aed0a, transparent 52%, #9333ea06'],
+  },
+  amber: {
+    dark: ['#fde68a6e, #f2b84b38 14%, #fbbf2416 38%, #f59e0b0a 72%, #ea580c2e 90%, #f6cb754a',
+      '#fde68a0e, #f2b84b06 28%, transparent 58%, #f59e0b06'],
+    light: ['#d9770666, #f59e0b30 14%, #d9770614 42%, #2a201409 72%, #ea580c2b 90%, #d977064a',
+      '#d977060a, transparent 52%, #ea580c06'],
+  },
+  mono: {
+    dark: ['#f4f6fa61, #d2d8e226 14%, #ffffff11 40%, #ffffff06 74%, #e2e6ee2e',
+      '#f5f7fc0b, transparent 56%, #dce0e805'],
+    light: ['#0f172a47, #4755691f 16%, #0f172a0e 44%, #0f172a08 76%, #0f172a38',
+      '#0f172a07, transparent 56%, #0f172a05'],
+  },
+};
+
+// Keep the middle stop on background-color so native message navigation
+// can still animate its highlight through the transparent gradient center.
+const bubbleFills = {
+  default: { dark: ['#0f1015', '#121318, transparent 56%, #0e0f13'], light: ['#fafbfd', '#fff, transparent 60%, #f7f9fd'] },
+  warm: { dark: ['#171614', '#1a1816, transparent 58%, #161513'], light: ['#fbf8f1', '#fffdf9, transparent 60%, #f8f5ec'] },
+  mono: { dark: ['#0f1013', '#121316, transparent 58%, #0e0f12'], light: ['#fafbfd', '#fff, transparent 60%, #f6f7fa'] },
+};
+
+function bubbleCss(dark, base, spectrum, quiet) {
+  const scheme = dark ? 'dark' : 'light';
+  const [rim, sheen] = bubbleTones[spectrum][scheme];
+  const [color, fill] = bubbleFills[spectrum === 'mono' ? 'mono' : base][scheme];
+  return `
+    @media screen and (forced-colors: none) {
+      [${surfaceMarker}] [data-user-message-bubble][data-user-message-has-prompt]:not([class*="otherUserMessage-"]) {
+        --user-message-background-luminance: initial;
+        --color-text-user-message: var(--color-text, ${dark ? '#f2f2f5' : '#0f172a'});
+        position: relative;
+        isolation: isolate;
+        background-color: ${color};
+        background-image: linear-gradient(180deg, ${fill});
+        box-shadow: ${dark ? 'inset 0 1px #ffffff0b, 0 6px 18px -12px #000000b8'
+          : 'inset 0 1px #fff, 0 4px 14px -10px #1e3a8a14'};
+        &::before, &::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          pointer-events: none;
+          opacity: 0;
+          transition: ${quiet ? 'none' : 'opacity 240ms cubic-bezier(.22,1,.36,1)'};
+        }
+        &::before {
+          padding: 1px;
+          background: linear-gradient(142deg, ${rim});
+          mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+          mask-composite: exclude;
+        }
+        &::after { background: linear-gradient(150deg, ${sheen}); }
+        &:hover::before, &:hover::after { opacity: 1; }
+      }
+    }`;
+}
+
 export function createBackground() {
   const style = document.createElement('style');
-  style.textContent = `
+  const baseStyle = `
     [${surfaceMarker}] { isolation: isolate; }
     [${topMarker}] {
       background-image: linear-gradient(var(${baseColor}) var(${topHeight}), transparent var(${topHeight})) !important;
@@ -244,7 +329,9 @@ export function createBackground() {
     density = nextDensity;
     quiet = nextQuiet;
     if (quiet || !state.pointerAura || state.rippleTrigger === 'typing') clearPointer();
-    if (paintChanged || nextPaletteKey !== paletteKey) {
+    if (appearanceChanged || nextPaletteKey !== paletteKey) {
+      style.textContent = baseStyle + (themed && state.ambientGlow > 0
+        ? bubbleCss(dark, theme.spectrum, spectrum, quiet) : '');
       paint = nextPaint;
       paletteKey = nextPaletteKey;
       layer.style.backgroundColor = state.theme === 'host' ? 'transparent' : paint.base;

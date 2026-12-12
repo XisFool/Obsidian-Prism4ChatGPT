@@ -37,6 +37,17 @@ export function createPets() {
   const listener = { signal: events.signal };
   let rig, editor, composer, card, anchor, rail, activePerch, state, placement, frame = 0;
   let running = false, previousId = null, sleeping = true;
+  let stageLeft, stageGround, stageScale;
+
+  // The rig measures horizontal distance in unscaled stage pixels. Its perch
+  // can move to a narrower rail or to the top of a floating chat.
+  function setRimLight(light) {
+    if (!rig || sleeping) return;
+    if (!light) return rig.setRimLight(null);
+    const strength = light.strength * Math.max(0, 1 - Math.abs(light.clientY - stageGround) / 220);
+    rig.setRimLight({ active: strength > 0.015, strength, localX: (light.clientX - stageLeft) / stageScale,
+      toneKey: light.toneKey, dark: light.dark });
+  }
 
   function type(event) {
     if (event.isTrusted && !event.isComposing) rig?.onUserType(event.data || ' ');
@@ -50,6 +61,7 @@ export function createPets() {
   }
 
   function park() {
+    setRimLight(null);
     if (!sleeping) rig?.park();
     sleeping = true;
     if (!perch.hidden) perch.hidden = true;
@@ -105,11 +117,14 @@ export function createPets() {
     const height = Math.round(canvasHeight * scale);
     const top = alignGround ? rect.top + groundInset * scale - height
       : rect.top - canvasHeight * scale + (placement.floating ? -2 : 2);
+    stageLeft = Math.round(rect.left);
+    stageGround = Math.round(top) + height - groundInset * scale;
+    stageScale = scale;
     const quiet = state.reducedMotion || motion.matches;
     if (!perch.isConnected) document.body.append(perch);
     perch.hidden = false;
     perch.toggleAttribute('data-quiet', quiet);
-    Object.assign(perch.style, { left: `${Math.round(rect.left)}px`, top: `${Math.round(top)}px`,
+    Object.assign(perch.style, { left: `${stageLeft}px`, top: `${Math.round(top)}px`,
       zIndex: placement.floating ? floatingLayer() : '',
       width: `${Math.round(rect.width)}px`, height: `${height}px` });
     stage.style.width = `${rect.width / scale}px`;
@@ -141,6 +156,7 @@ export function createPets() {
   motion.addEventListener('change', schedule, listener);
 
   return {
+    setRimLight,
     update(nextState, nextPlacement) {
       state = nextState;
       placement = nextPlacement;
