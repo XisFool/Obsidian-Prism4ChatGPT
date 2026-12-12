@@ -1,4 +1,5 @@
 const colorModes = ['system', 'light', 'dark'];
+const appearanceThemeKey = 'appearanceTheme';
 
 export async function hostAppearance(mode) {
   if (mode !== undefined && !colorModes.includes(mode)) return null;
@@ -13,11 +14,10 @@ export async function hostAppearance(mode) {
   try {
     const { __webpack_require__: desktopModule } = await import(url.href);
     const settings = desktopModule('GaA7').appServices?.settings;
-    const theme = desktopModule('J6j4').oKj?.theme;
-    if (!settings || typeof theme?.key !== 'string') return null;
-    // Use the same setting as the native Color mode radios, including their System value.
-    if (mode !== undefined) await settings.write(theme.key, mode);
-    const { configured, effective } = await settings.read(theme.key);
+    if (!settings) return null;
+    // The native Color mode radios use this key across Store builds.
+    if (mode !== undefined) await settings.write(appearanceThemeKey, mode);
+    const { configured, effective } = await settings.read(appearanceThemeKey);
     const selected = configured ?? effective;
     return colorModes.includes(selected) ? selected : null;
   } catch {
