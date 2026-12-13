@@ -32,10 +32,14 @@ function findComposer(root = document) {
   const float = composer.closest(floatingSurface);
   const surface = layout.closest('[data-composer-layout][data-composer-surface-variant]');
   const card = surface && composer.contains(surface) && visible(surface) ? surface : null;
+  // Home paints its rounded surface on the body, except for joined cards.
+  const rimOnBody = !float && composer.dataset.composerPlacement === 'home' &&
+    layout.matches('[data-composer-body][data-composer-layout]') && card?.dataset.composerRadiusVariant !== 'joined';
   const petAnchor = !float && composer.matches('[data-codex-composer-root]') ? card : null;
   const rails = petAnchor ? [...composer.querySelectorAll('[data-composer-rail][data-composer-rail-placement="above"]')]
     .filter(visible) : [];
-  return { composer, editor, layout, card: card ?? layout, floating: float, petAnchor: rails.length > 1 ? null : petAnchor,
+  return { composer, editor, layout, card: rimOnBody ? layout : card ?? layout, floating: float,
+    petAnchor: rails.length > 1 ? null : petAnchor,
     petRail: rails.length === 1 ? rails[0] : null,
     activeId: `${location.pathname}${location.search}${location.hash}` };
 }
@@ -199,7 +203,8 @@ export function mount() {
 
   const observer = new MutationObserver(schedule);
   observer.observe(document.body, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['hidden', 'aria-hidden', 'inert', 'data-composer-placement', 'data-composer-rail-placement'] });
+    attributeFilter: ['hidden', 'aria-hidden', 'inert', 'data-composer-placement', 'data-composer-rail-placement',
+      'data-composer-layout', 'data-composer-radius-variant'] });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
   document.addEventListener('visibilitychange', schedule, { signal });
   window.addEventListener('resize', schedule, { signal });

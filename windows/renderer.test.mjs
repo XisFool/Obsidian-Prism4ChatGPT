@@ -551,14 +551,57 @@ test('isolated renderer paints behind native content and cleans up on each mount
     const float = document.querySelector('[data-floating-chat-surface]').getBoundingClientRect();
     return !pet.hidden && Math.abs(pet.getBoundingClientRect().bottom - float.top + 2) <= 1;
   })()`));
-  assert.equal(await evaluate(`(() => {
+  // The actor can settle a frame after the stage moves to the floating composer.
+  await eventually(() => evaluate(`(() => {
     const r = ${actor}.getBoundingClientRect();
     return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.hasAttribute('data-prism-native-pets');
-  })()`), true);
+  })()`));
   await evaluate(`document.querySelector('#float-shell').remove(); true;`);
   await eventually(() => evaluate(`document.querySelector('[data-prism-native-pets]').style.zIndex === ''`));
   await evaluate(`PrismWindowsBundle.mount().dispose(); true;`);
   assert.deepEqual(await evaluate(counts), [0, 0, 0]);
+
+  // Home paints the rounded input on the body. Threads and joined cards paint it on the root.
+  await evaluate(`document.body.replaceChildren(savedComposer);
+    savedComposer.dataset.composerPlacement = 'home';
+    savedComposer.innerHTML = \`
+      <div data-composer-layout="multiline" data-composer-surface-variant="default"
+           data-composer-radius-variant="default" style="position:relative;width:736px">
+        <div data-composer-body data-composer-layout="multiline"
+             style="position:relative;border-radius:22px;height:98px">
+          <div class="ProseMirror" contenteditable="true"></div>
+        </div>
+      </div>\`;
+    globalThis.surface = savedComposer.firstElementChild;
+    globalThis.inputBody = surface.firstElementChild;
+    PrismWindowsBundle.mount(); true;`);
+  async function checkRim(target, radius) {
+    await eventually(() => evaluate(`${rim}?.parentElement === ${target}`));
+    assert.equal(await evaluate(`getComputedStyle(${rim}).pointerEvents`), 'none');
+    assert.equal(await evaluate(`getComputedStyle(${rim}).borderRadius`), radius);
+    assert.deepEqual(await evaluate(`${rim}.getBoundingClientRect().toJSON()`),
+      await evaluate(`${target}.getBoundingClientRect().toJSON()`));
+  }
+  await checkRim('inputBody', '22px');
+  await evaluate(`savedComposer.removeAttribute('data-codex-composer-root');
+    savedComposer.setAttribute('data-chatgpt-composer', '');
+    inputBody.dataset.composerLayout = 'single-line';
+    inputBody.style.height = '44px'; inputBody.style.borderRadius = '999px'; true;`);
+  await checkRim('inputBody', '999px');
+  await evaluate(`inputBody.dataset.composerLayout = 'multiline';
+    inputBody.style.height = '118px'; inputBody.style.borderRadius = '20px'; true;`);
+  await checkRim('inputBody', '20px');
+  await evaluate(`surface.dataset.composerRadiusVariant = 'joined';
+    surface.style.borderRadius = '0 0 18px 18px'; inputBody.style.borderRadius = '0'; true;`);
+  await checkRim('surface', '0px 0px 18px 18px');
+  await evaluate(`surface.dataset.composerRadiusVariant = 'default';
+    surface.style.borderRadius = '0'; inputBody.style.borderRadius = '22px'; true;`);
+  await checkRim('inputBody', '22px');
+  await evaluate(`savedComposer.dataset.composerPlacement = 'thread';
+    surface.style.borderRadius = '22px'; inputBody.style.borderRadius = '0';
+    delete inputBody.dataset.composerLayout; true;`);
+  await checkRim('surface', '22px');
+  await evaluate(`PrismWindowsBundle.mount().dispose(); true;`);
 });
 
 test('composer light reaches the pet stage and prism bubbles preserve native text and layout', async t => {
