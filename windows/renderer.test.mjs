@@ -331,8 +331,9 @@ test('isolated renderer paints behind native content and cleans up on each mount
   await wait(100);
   await screenshot('fixture-type-wave-next');
 
-  await paintBackground({ rippleStrength: 'off' });
-  await paintBackground({ rippleStrength: 'full', rippleTrigger: 'typing' });
+  // Keep the animated glow out of pixel comparisons for IME events.
+  await paintBackground({ ambientGlow: 0, rippleStrength: 'off' });
+  await paintBackground({ ambientGlow: 0, rippleStrength: 'full', rippleTrigger: 'typing' });
   const beforeComposition = await screenshot(null, typingArea);
   await evaluate(`document.activeElement.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true, data:'伪'}));`);
   await wait(120);
@@ -673,6 +674,7 @@ function runTavernHost(initial, edition) {
     const reply = result => post({ id: request.id, result });
     switch (request.method) {
       case 'ui/initialize':
+        window.fixture.appVersion = request.params.appInfo.version;
         reply({
           protocolVersion: request.params.protocolVersion,
           hostInfo: { name: 'Tavern fixture', version: '1' },
@@ -771,6 +773,8 @@ test('packaged Windows Tavern follows the host scheme while saving independent c
     };
     await media('dark');
     await eventually(() => inTavern(d => d?.querySelector('input[name=theme]:enabled')?.checked));
+    const manifest = JSON.parse(await readFile(join(PRISM_WINDOWS_PLUGIN, 'plugin.json'), 'utf8'));
+    assert.equal(await evaluate('fixture.appVersion'), manifest.version);
     await eventually(() => isTheme('obsidian'));
     await click('#tab-settings');
     assert.match(await hint('theme-application'), /按 ChatGPT 的明暗外观适配/);
@@ -934,6 +938,7 @@ test('packaged Windows Tavern follows the host scheme while saving independent c
     assert.equal(await isTheme('obsidian'), true);
     await send('Page.navigate', { url: url + '/?edition=legacy' });
     await eventually(() => inTavern(d => d?.querySelector('#theme:enabled')?.value === 'auto'));
+    assert.equal(await inTavern(d => d.querySelector('#start, #enabled') === null), true);
     await inTavern(d => {
       const theme = d.querySelector('#theme');
       theme.value = 'warm';

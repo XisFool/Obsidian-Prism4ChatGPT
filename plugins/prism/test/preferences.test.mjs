@@ -28,6 +28,8 @@ test('the installed MCP contract merges concurrent preference and roster updates
   }
   const [first, second] = await Promise.all([connect(), connect()]);
   const inventory = await first.listTools();
+  assert.equal(first.getServerVersion().version, JSON.parse(await readFile('plugin.json', 'utf8')).version);
+  assert.ok(!inventory.tools.some(tool => tool.name === 'start_prism_companion'));
   const entry = inventory.tools.find(tool => tool.name === 'open_prism_tavern');
   assert.deepEqual(entry._meta['openai/ui'].entrypoints, [{ type: 'global' }, { type: 'thread' }]);
   const { contents: [view] } = await first.readResource({ uri: entry._meta.ui.resourceUri });

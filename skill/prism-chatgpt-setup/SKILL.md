@@ -41,7 +41,7 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 3. `--install` 会调用商店版内置 `<InstallLocation>\app\resources\codex.exe`，注册本地市场、插件与 MCP 服务，并创建开始菜单快捷方式 **ChatGPT + Prism**。
 4. 安装中止时查看安装目录下的 `install-error.txt`。命令失败时文件记录步骤与退出码，不包含底层命令的 stderr；其他失败可能显示说明或错误代码。文件可能是上一次失败留下的，先看修改时间；在调用 `--install` 前中止时不会更新该文件。
 
-不要用 `scripts/Open-Prism-Plugin.ps1` 给最终用户安装：它是开发调试脚本（当前会因 `scripts/marketplace` 不存在而直接失败）。任何指向已删除目录的本地市场注册都会让 `codex plugin marketplace list` 整体返回非 0，从而卡住正式安装器与卸载器。
+旧版独立浮层和 Native 安装入口已退役。请用 README 链接的 Windows 发行包。注册的本地市场如果指向已删除的目录，可能导致 `codex plugin marketplace list` 返回非 0，影响安装或卸载。
 
 ## 3. 启动与启用
 
@@ -55,7 +55,7 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 2. 在 Codex 左侧「探索」打开 **打开酒馆**。
 3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，酒馆会显示保存状态。
 
-从 `0.2.0-preview.14` 起，酒馆「外观与波纹」支持全局明暗联动。已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。介绍配色与恢复行为时，参阅 [六档主题实拍](../../README.md#六档主题实拍)和[酒馆主题与 ChatGPT 外观](../../README.md#酒馆主题与-chatgpt-外观)。安装包见 [preview.14 预发行页](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14)。
+从 `0.2.0-preview.14` 起，酒馆「外观与波纹」支持全局明暗联动。已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。介绍配色与恢复行为时，参阅 [六档主题实拍](../../README.md#六档主题实拍)和[酒馆主题与 ChatGPT 外观](../../README.md#酒馆主题与-chatgpt-外观)。安装包见 [preview.15 预发行页](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.15)。
 
 偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载都不会丢。
 

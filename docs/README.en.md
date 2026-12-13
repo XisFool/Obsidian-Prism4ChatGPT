@@ -4,11 +4,11 @@
 
 Themes, ambient light, ripples, and pixel companions for ChatGPT on Windows.
 
-![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Version: 0.2.0-preview.14](https://img.shields.io/badge/version-0.2.0--preview.14-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](../LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](../NOTICE)
+![Release: preview](https://img.shields.io/badge/release-preview-blue) ![Version: 0.2.0-preview.15](https://img.shields.io/badge/version-0.2.0--preview.15-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](../LICENSE) [![Attribution: NOTICE](https://img.shields.io/badge/attribution-NOTICE-orange)](../NOTICE)
 
 [简体中文](../README.md) | English (Current)
 
-**[Download the Windows installer](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.14/Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe)** · [Release notes and checksum](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14)
+**[Download the Windows installer](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.15/Prism-for-ChatGPT-0.2.0-preview.15-win-x64.exe)** · [Release notes and checksum](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.15)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/preview14/obsidian.webp">
@@ -70,17 +70,17 @@ The preview supports Windows 11 x64 and requires the Microsoft Store version of 
 
 Before installing, confirm that Microsoft Store ChatGPT x64 is installed (package family `OpenAI.Codex_2p2nqsd0c76g0`) and that you use Codex mode; Chat and Work modes are unverified. To check, run `Get-AppxPackage -Name OpenAI.Codex | Select-Object Version, Architecture, InstallLocation` in PowerShell.
 
-1. [Download the installer](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.14/Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe) from the [preview release](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14). On the release page, choose the `.exe` installer, not a source archive.
+1. [Download the installer](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.15/Prism-for-ChatGPT-0.2.0-preview.15-win-x64.exe) from the [preview release](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.15). On the release page, choose the `.exe` installer, not a source archive.
 2. Run the installer and follow its prompts. It automatically registers **Prism Tavern Preview** and adds **ChatGPT + Prism** to the Start menu; there is no separate plugin import. `/S` installs silently, but a silent run shows no failure message — check the installer exit code and `install-error.txt` in the installation folder.
 3. Open **ChatGPT + Prism** from the Start menu. The background, ripples and selected companions load automatically. If ChatGPT is already open, Prism connects when possible; if it requests a normal quit and restart, complete any confirmation in ChatGPT.
 
 The default installation folder is `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`; if you installed to a custom folder, the installer reuses the location recorded in Windows Installed apps. When installation stops while registering the plugin, check `install-error.txt` in that folder. For failed commands it records the step and exit code, but not the command's own error output; other failures may report an explanation or error code. The file may be left over from an earlier failure — check its modification time first; an installer that aborts earlier (for example while Prism is still running) does not update it. See [Troubleshooting](#troubleshooting).
 
-For an upgrade, run the new installer over the existing preview; preferences are retained. If it reports that Codex already has another Prism Local marketplace or a Prism Tavern from another installation folder, remove the old Prism plugin or marketplace in ChatGPT plugin management and run the installer again. To verify the download, also download the [SHA-256 file](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.14/Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe.sha256) and compare the values in PowerShell from the files' directory:
+For an upgrade, run the new installer over the existing preview; preferences are retained. If it reports that Codex already has another Prism Local marketplace or a Prism Tavern from another installation folder, remove the old Prism plugin or marketplace in ChatGPT plugin management and run the installer again. To verify the download, also download the [SHA-256 file](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.15/Prism-for-ChatGPT-0.2.0-preview.15-win-x64.exe.sha256) and compare the values in PowerShell from the files' directory:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe
-Get-Content .\Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe.sha256
+Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.15-win-x64.exe
+Get-Content .\Prism-for-ChatGPT-0.2.0-preview.15-win-x64.exe.sha256
 ```
 
 `Get-FileHash` is available in Windows PowerShell 5.1 as well as PowerShell 7.
@@ -91,9 +91,11 @@ Get-Content .\Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe.sha256
 2. Open **打开酒馆** from Codex **Explore**.
 3. Adjust the theme (system / host colors / Deep Space Obsidian / Warm Charcoal / Daylight Crystal / Warm White Album), ambient brightness, ripple strength and trigger (click and typing / click only / typing only), cursor trail and glow, and the companion lineup. Changes are saved automatically and the Tavern reports their status.
 
-### Current Source Build
+### Composer highlights, companion lighting and message bubbles
 
-These effects are available when you build from current source. The download links still point to the published `0.2.0-preview.14` installer. Open Codex with **ChatGPT + Prism**, enable the chat background in the Tavern, and set ambient brightness to 35% or higher. Choose a Prism palette to see the message bubble styling as well.
+Version `0.2.0-preview.15` adds the effects below and restores color mode switching after a ChatGPT update. Open Codex with **ChatGPT + Prism**, enable the chat background in the Tavern, and set ambient brightness to 35% or higher. Choose a Prism palette to see the message bubble styling as well.
+
+See the [Windows launch and architecture notes (Chinese)](./windows-launch.md) for the limits of the official app icon, the status of the older builds and the verification steps.
 
 - Move the pointer along the inside edge of the composer. The rainbow highlight follows the pointer and fades when it leaves. Nearby companions pick up its color.
 - Hover over one of your sent messages to see its highlighted border and sheen. Text selection and links work as usual.
@@ -135,7 +137,7 @@ When using the normal ChatGPT shortcut, enable Prism again after fully quitting 
 
 ## Compatibility and Limitations
 
-- This preview was verified in Codex mode on Windows 11 x64 with Microsoft Store ChatGPT `26.1201.5006.0`. Earlier previews also tested the launcher and chat effects on `26.1123.13983.0`. Chat and Work modes remain unverified.
+- The composer lighting, companions and message bubbles were tested in a source build with Microsoft Store ChatGPT `26.1209.2770.0` in Codex mode on Windows 11 x64. Earlier previews were tested on `26.1201.5006.0` and `26.1123.13983.0`. Chat and Work modes remain unverified.
 - Prism mounts chat effects through a local loopback connection while its launcher is running.
 - **Prism Tavern Preview** provides the stage and appearance settings as an MCP App; plugin details also expose native settings. Preferences are stored at `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`.
 - If the Tavern saves settings but effects are absent, enable Prism as described above. If needed, fully exit ChatGPT and restart with **ChatGPT + Prism**. Ripples after committing text with a Chinese input method have not been confirmed.

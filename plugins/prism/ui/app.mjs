@@ -38,13 +38,10 @@ if (windowsEdition) {
 }
 const openStage = document.querySelector('#open-stage');
 const controls = settings.querySelectorAll(':scope > fieldset, .settings-card > fieldset');
-const start = document.querySelector('#start');
-const startStatus = document.querySelector('#start-status');
 const retryPreferences = document.querySelector('#retry-preferences');
 const theme = document.querySelector('#theme');
 const radioOptions = settings.querySelectorAll('input[type="radio"]');
 const scenePresetButtons = settings.querySelectorAll('[data-scene-preset]');
-const enabled = document.querySelector('#enabled');
 const themeApplication = settings.querySelector('#theme-application');
 const background = document.querySelector('#chat-background');
 const backgroundDescription = settings.querySelector('#background-description');
@@ -63,7 +60,7 @@ const scenePresets = {
 };
 const systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-const app = new App({ name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.10' : '0.1.2' },
+const app = new App({ name: 'Prism Tavern', version: __PRISM_VERSION__ },
   windowsEdition ? { availableDisplayModes: ['inline', 'fullscreen'] } : {});
 let state = windowsEdition ? windowsDefaults : defaults;
 let confirmedState;
@@ -73,7 +70,6 @@ let connected = false;
 let reading = false;
 let readFailed = false;
 let saving = false;
-let starting = false;
 let writeRevision = 0;
 let refreshPending = false;
 
@@ -247,8 +243,6 @@ function render() {
     }
   } else {
     theme.value = state.theme;
-    enabled.checked = state.enabled;
-    start.disabled = !ready || starting;
   }
   motion.checked = state.reducedMotion;
   for (const section of stageControls) section.inert = !ready;
@@ -426,7 +420,6 @@ if (windowsEdition) {
   });
 }
 theme?.addEventListener('change', () => save({ theme: theme.value }));
-enabled?.addEventListener('change', () => save({ enabled: enabled.checked }));
 background?.addEventListener('change', () => save({ backgroundRipples: background.checked }));
 pointerAura?.addEventListener('change', () => save({ pointerAura: pointerAura.checked }));
 for (const option of radioOptions) {
@@ -448,23 +441,6 @@ for (const button of scenePresetButtons) {
 pets?.addEventListener('change', () => save({ desktopPets: pets.checked }));
 motion.addEventListener('change', () => save({ reducedMotion: motion.checked }));
 ignoreReducedMotion?.addEventListener('change', () => save({ ignoreReducedMotion: ignoreReducedMotion.checked }));
-start?.addEventListener('click', async () => {
-  if (!connected || !confirmedState || starting) return;
-  starting = true;
-  startStatus.textContent = '正在启动浮层…';
-  render();
-  try {
-    const result = await app.callServerTool({ name: 'start_prism_companion', arguments: {} });
-    startStatus.textContent = result.structuredContent?.launched
-      ? 'Windows 已收到启动请求。'
-      : '请在 Windows 开始菜单打开 Prism ChatGPT。';
-  } catch {
-    startStatus.textContent = '请在 Windows 开始菜单打开 Prism ChatGPT。';
-  } finally {
-    starting = false;
-    render();
-  }
-});
 
 app.onhostcontextchanged = context => {
   if (context.theme === 'dark' || context.theme === 'light') hostTheme = context.theme;

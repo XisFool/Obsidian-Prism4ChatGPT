@@ -6,11 +6,11 @@
 
 本项目基于 [RMvdesi 的 Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 与 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，将其中部分视觉与交互体验适配到 ChatGPT。感谢原作者及上游贡献者。
 
-![预览版](https://img.shields.io/badge/release-preview-blue) ![版本](https://img.shields.io/badge/version-0.2.0--preview.14-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE)
+![预览版](https://img.shields.io/badge/release-preview-blue) ![版本](https://img.shields.io/badge/version-0.2.0--preview.15-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE)
 
 简体中文 | [English](./docs/README.en.md)
 
-**[下载安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.14/Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe)** · [发行说明与校验文件](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14)
+**[下载安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.15/Prism-for-ChatGPT-0.2.0-preview.15-win-x64.exe)** · [发行说明与校验文件](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.15)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/preview14/obsidian.webp">
@@ -48,7 +48,7 @@
 
 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 是 RMvdesi 和贡献者为 Google Antigravity 开发的界面套件；[Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH) 将其适配到 DeepSeek Harness。本项目参考并复用上游部分代码和设计，针对 Windows 版 ChatGPT 的 Codex 模式做了适配，功能和安装方式与原项目不同。
 
-以下对照以本项目 **0.2.0-preview.14** 的 Windows 安装包为准；原项目功能参照其 README 中的 **v1.0.9-beta.10**。列出的是主要差异，不是完整功能清单。
+以下对照以本项目 **0.2.0-preview.15** 的 Windows 安装包为准；原项目功能参照其 README 中的 **v1.0.9-beta.10**。列出的是主要差异，不是完整功能清单。
 
 | 功能 | 原项目 Obsidian Prism | 本预览版 |
 | --- | --- | --- |
@@ -79,11 +79,11 @@
 
 ### 安装步骤
 
-1. [下载 Windows 安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.14/Prism-for-ChatGPT-0.2.0-preview.14-win-x64.exe)。在发行页面请选择 `.exe` 安装包，不要选择源码压缩包。
+1. [下载 Windows 安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.15/Prism-for-ChatGPT-0.2.0-preview.15-win-x64.exe)。在发行页面请选择 `.exe` 安装包，不要选择源码压缩包。
 2. 运行安装包，按提示完成安装。程序会自动注册酒馆插件并创建 **ChatGPT + Prism** 快捷方式，无需手动导入插件。可加 `/S` 静默安装，但静默模式不会显示任何失败提示，请检查安装器退出码和安装目录下的 `install-error.txt`。
 3. 从开始菜单打开 **ChatGPT + Prism**，背景、波纹和桌宠会自动加载。如果 ChatGPT 已打开且没有调试端口，Prism 会请求它正常退出并重开，请先保存草稿。
 
-默认安装位置为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`；装到自定义目录时，安装器会沿用「已安装的应用」里记录的安装位置。升级时运行新安装包覆盖旧版即可，偏好会保留；若提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」，先在 ChatGPT 插件管理中移除旧的 Prism 插件或市场，再重跑安装包。[发行页面](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.14)提供 SHA-256 校验文件。
+默认安装位置为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`；装到自定义目录时，安装器会沿用「已安装的应用」里记录的安装位置。升级时运行新安装包覆盖旧版即可，偏好会保留；若提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」，先在 ChatGPT 插件管理中移除旧的 Prism 插件或市场，再重跑安装包。[发行页面](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.15)提供 SHA-256 校验文件。
 
 安装在注册插件阶段中止时，可查看安装目录下的 `install-error.txt`。对于执行失败的命令，文件记录步骤与退出码，不包含命令自身的错误输出；其他错误可能显示说明或错误代码。文件可能是上一次失败留下的，请先确认修改时间；安装器在更早阶段中止（例如提示 Prism 仍在运行）时不会更新它。处理办法见[常见问题](#常见问题)。
 
@@ -93,9 +93,9 @@
 2. 在 Codex 左侧「探索」打开 **打开酒馆**。
 3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，酒馆会显示保存状态。
 
-### 本地源码体验
+### 输入框彩边、桌宠反光和消息气泡
 
-这组效果随当前源码构建提供，下载链接仍指向已发布的 `0.2.0-preview.14`。从 **ChatGPT + Prism** 打开 Codex，在酒馆开启聊天背景并把氛围光调到 35% 或更高。选择任一 Prism 配色可以同时体验消息气泡。
+`0.2.0-preview.15` 新增下列效果，并修复了 ChatGPT 更新后酒馆无法联动明暗的问题。从 **ChatGPT + Prism** 打开 Codex，在酒馆开启聊天背景并把氛围光调到 35% 或更高。选择任一 Prism 配色可以同时体验消息气泡。
 
 - 在输入框内沿边缘移动鼠标，彩虹高光会跟着移动，移出后淡去。高光靠近桌宠时，桌宠身上会映出相应的色调。
 - 把鼠标移到自己已发送的消息上，观察气泡的描边和光泽。可以在同一条消息里照常选字、点链接。
@@ -137,6 +137,8 @@
 
 ## 从源码构建
 
+当前维护 Windows 启动器与酒馆。关于官方图标的启动限制、旧版代码和验证方法，请参阅[启动方式与架构说明](./docs/windows-launch.md)。
+
 需要 PowerShell 7、.NET 10 SDK、NSIS 和 npm。从仓库根目录运行，暂存目录必须尚不存在：
 
 ```powershell
@@ -149,6 +151,6 @@
 
 ## 兼容性与许可
 
-本版在 Windows 11 x64 的微软商店版 ChatGPT `26.1201.5006.0` Codex 模式验证。此前预览版也在 `26.1123.13983.0` 核对过启动器和聊天效果。Chat、Work 模式以及中文输入法上屏后的波纹尚未验证。
+本版面向 Windows 11 x64 的微软商店版 ChatGPT。输入框彩边、桌宠和气泡曾在 `26.1209.2770.0` 的 Codex 模式用源码构建验证。此前预览版也在 `26.1201.5006.0` 和 `26.1123.13983.0` 核对过启动器和聊天效果。Chat、Work 模式以及中文输入法上屏后的波纹尚未验证。
 
 本项目基于 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 和 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，以 GPL-3.0-only 分发。版权、上游署名与第三方许可见 [LICENSE](./LICENSE)、[NOTICE](./NOTICE) 和 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。

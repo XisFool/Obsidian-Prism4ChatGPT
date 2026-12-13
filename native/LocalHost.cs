@@ -5,24 +5,18 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-internal sealed class LocalHost(Process process, string executable, string codexHome, string? endpointFile,
-    string preferenceDirectory, string? legacyPreferenceDirectory = null, string? packageName = null) : IDisposable
+internal sealed class LocalHost(Process process, string executable, string? endpointFile, string? packageName = null) : IDisposable
 {
     internal const string PackageFamily = "OpenAI.Codex_2p2nqsd0c76g0";
 
     public int Pid => process.Id;
     public long StartedAt => process.StartTime.ToUniversalTime().Ticks;
-    public string CodexHome => codexHome;
     public string? EndpointFile => endpointFile;
-    public string PreferenceDirectory => preferenceDirectory;
-    public string? LegacyPreferenceDirectory => legacyPreferenceDirectory;
     public bool Exited => process.HasExited;
     public bool VerifyProcess() => Matches(process, executable) && (packageName is null || PackageOf(process.Id) == packageName);
 
-    public static LocalHost Launch(string? isolated) => isolated is null ? LaunchStore() : LaunchIsolated(isolated);
-
     public static LocalHost StartWindows(string? isolated, bool restartingFromPlugin) => isolated is null
-        ? LaunchStore(checkExisting: false, restartingFromPlugin: restartingFromPlugin)
+        ? LaunchStore(restartingFromPlugin)
         : LaunchIsolated(isolated, restartingFromPlugin);
 
     public static List<LocalHost> OpenWindowsCandidates(string? isolated)
@@ -39,9 +33,8 @@ internal sealed class LocalHost(Process process, string executable, string codex
             {
                 if (!Matches(candidate, path) || candidate.SessionId != session ||
                     PackageOf(candidate.Id) != package.Name) continue;
-                hosts.Add(isolated is null ? StoreHost(candidate, path, package.Name!) :
-                    new LocalHost(candidate, path, Path.Combine(isolated, "codex"),
-                        Path.Combine(isolated, "electron", "DevToolsActivePort"), Path.Combine(isolated, "prism")));
+                hosts.Add(new LocalHost(candidate, path,
+                    isolated is null ? null : Path.Combine(isolated, "electron", "DevToolsActivePort"), package.Name));
                 retain = true;
             }
             catch (InvalidOperationException) { }
@@ -126,27 +119,6 @@ internal sealed class LocalHost(Process process, string executable, string codex
         return GetPackageFullName(handle, ref length, name) == 0 ? name.ToString() : null;
     }
 
-    private static bool HasStoreProcess()
-    {
-        using var current = Process.GetCurrentProcess();
-        int session = current.SessionId;
-        bool running = false;
-        foreach (var candidate in Process.GetProcessesByName("ChatGPT"))
-        {
-            using (candidate)
-            {
-                try
-                {
-                    running |= !candidate.HasExited && candidate.SessionId == session &&
-                        PackageOf(candidate.Id) is { } name && name.StartsWith("OpenAI.Codex_", StringComparison.Ordinal) &&
-                        name.EndsWith("_2p2nqsd0c76g0", StringComparison.Ordinal);
-                }
-                catch (InvalidOperationException) { }
-            }
-        }
-        return running;
-    }
-
     private static void RequireNoCompetingClient(string path, string? packageName)
     {
         using var current = Process.GetCurrentProcess();
@@ -204,27 +176,10 @@ internal sealed class LocalHost(Process process, string executable, string codex
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    public static int ActivateStore(string arguments = "")
-    {
-        var managerType = Type.GetTypeFromCLSID(new Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C"), throwOnError: true)!;
-        var manager = (IApplicationActivationManager)Activator.CreateInstance(managerType)!;
-        try
-        {
-            manager.ActivateApplication(PackageFamily + "!App", arguments, 2, out int pid);
-            return pid;
-        }
-        finally { Marshal.ReleaseComObject(manager); }
-    }
-
-    private static LocalHost LaunchStore(bool checkExisting = true, bool restartingFromPlugin = false)
+    private static LocalHost LaunchStore(bool restartingFromPlugin)
     {
         var package = StorePackage();
         string path = Path.Combine(package.Path, "app", "ChatGPT.exe");
-        if (checkExisting && HasStoreProcess())
-        {
-            _ = ActivateStore();
-            throw new HostException("ChatGPT 已在运行。可继续使用当前窗口，有空时退出 ChatGPT，再从 ChatGPT + Prism 打开。");
-        }
 
         string applicationData = LocalApplicationData(null);
         string alias = Path.Combine(applicationData, "Microsoft", "WindowsApps", PackageFamily, "chatgpt-desktop.exe");
@@ -243,14 +198,7 @@ internal sealed class LocalHost(Process process, string executable, string codex
             throw new HostException("Prism did not receive a fresh ChatGPT process from Windows. Close ChatGPT and try again.");
         }
 
-        return StoreHost(activated, path, package.Name);
-    }
-
-    private static LocalHost StoreHost(Process process, string path, string packageName)
-    {
-        string applicationData = LocalApplicationData(null);
-        return new LocalHost(process, path, DefaultCodexHome(), null,
-            Path.Combine(applicationData, "PrismNativeChatGPT"), Path.Combine(applicationData, "PrismChatGPT"), packageName);
+        return new LocalHost(activated, path, null, package.Name);
     }
 
     public static string DefaultCodexHome() => Environment.GetEnvironmentVariable("CODEX_HOME") is { } configured &&
@@ -271,10 +219,9 @@ internal sealed class LocalHost(Process process, string executable, string codex
         return present[0];
     }
 
-    private static LocalHost LaunchIsolated(string root, bool restartingFromPlugin = false)
+    private static LocalHost LaunchIsolated(string root, bool restartingFromPlugin)
     {
         string path = IsolatedExecutable(root);
-        string codex = Profile(root, "codex");
         string electron = Profile(root, "electron");
         string portFile = Path.Combine(electron, "DevToolsActivePort");
         string pidFile = Path.Combine(root, "prism-client.pid");
@@ -300,7 +247,7 @@ internal sealed class LocalHost(Process process, string executable, string codex
         File.Delete(Path.Combine(root, "prism-error.txt"));
         var clientProcess = Process.Start(start) ?? throw new HostException("The isolated client could not be started.");
         File.WriteAllText(pidFile, clientProcess.Id.ToString(CultureInfo.InvariantCulture));
-        return new LocalHost(clientProcess, path, codex, portFile, Profile(root, "prism"));
+        return new LocalHost(clientProcess, path, portFile);
     }
 
     public static void ConfigureIsolatedEnvironment(ProcessStartInfo start, string root)
@@ -381,13 +328,6 @@ internal sealed class LocalHost(Process process, string executable, string codex
 
     [DllImport("kernel32.dll")]
     private static extern nint LocalFree(nint memory);
-
-    [ComImport, Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IApplicationActivationManager
-    {
-        void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId,
-            [MarshalAs(UnmanagedType.LPWStr)] string arguments, uint options, out int processId);
-    }
 }
 
 internal sealed class HostException(string message) : Exception(message);

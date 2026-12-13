@@ -1,9 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@modelcontextprotocol/ext-apps/server';
-import { spawn } from 'node:child_process';
-import { constants } from 'node:fs';
-import { access, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
@@ -17,7 +15,7 @@ import { preferenceStore } from './preferences.mjs';
 import { disableWindows, enableWindows } from './enable-windows.mjs';
 
 const windowsEdition = typeof __PRISM_WINDOWS__ !== 'undefined' && __PRISM_WINDOWS__;
-const identity = { name: 'Prism Tavern', version: windowsEdition ? '0.2.0-preview.10' : '0.1.2' };
+const identity = { name: 'Prism Tavern', version: __PRISM_VERSION__ };
 const uri = `ui://prism/tavern-v${identity.version}.html`;
 const server = new McpServer(identity);
 const directory = preferenceDirectory(windowsEdition);
@@ -315,31 +313,6 @@ registerAppTool(server, 'save_prism_preferences', {
   annotations: localWrite,
   _meta: appOnly,
 }, ({ syncHostAppearance, ...patch }, { signal }) => savePreferences(patch, syncHostAppearance, signal));
-
-if (!windowsEdition) registerAppTool(server, 'start_prism_companion', {
-  description: 'Start the installed Windows companion in response to a Tavern button press.',
-  inputSchema: {},
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  _meta: appOnly,
-}, async () => {
-  if (process.platform !== 'win32') return result('Use Prism ChatGPT in the Windows Start menu.', { reason: 'not-windows' }, true);
-  const exe = join(preferenceDirectory(), '..', 'Programs', 'prism-chatgpt-companion', 'Prism ChatGPT.exe');
-  try {
-    await access(exe, constants.F_OK);
-  } catch {
-    return result('The Windows companion was not found at its default installation path.', { reason: 'not-installed' }, true);
-  }
-  try {
-    await new Promise((resolve, reject) => {
-      const child = spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: true });
-      child.once('error', reject);
-      child.once('spawn', () => { child.unref(); resolve(); });
-    });
-    return result('Windows accepted the companion launch.', { launched: true });
-  } catch {
-    return result('Open Prism ChatGPT in the Windows Start menu.', { reason: 'launch-failed' }, true);
-  }
-});
 
 const start = windowsEdition && process.argv[2] === '--initialize-preferences'
   ? store.read() : server.connect(new StdioServerTransport());

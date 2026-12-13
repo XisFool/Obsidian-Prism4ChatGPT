@@ -69,6 +69,9 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
   }
 
   const [first, second] = await Promise.all([connect(), connect()]);
+  const { version } = JSON.parse(await readFile(join(bundle, 'plugin.json'), 'utf8'));
+  assert.equal(JSON.parse(await readFile(join(bundle, '.codex-plugin', 'plugin.json'), 'utf8')).version, version);
+  assert.equal(first.getServerVersion().version, version);
   const settings = first.getServerCapabilities().experimental['openai/settings'];
   const [initial, nativeSettings] = await Promise.all([
     call(first, 'read_prism_preferences'), call(second, settings.readTool),
@@ -116,6 +119,7 @@ test('Windows Tavern uses one local snapshot for migration and concurrent update
   assert.deepEqual(nativeUpdate.outputSchema.required, ['values']);
   const tavern = tools.find(tool => tool.name === 'open_prism_tavern');
   assert.equal(tavern.title, '打开酒馆');
+  assert.equal(tavern._meta.ui.resourceUri, `ui://prism/tavern-v${version}.html`);
   assert.deepEqual(tavern._meta['openai/ui'].entrypoints, [{ type: 'global' }]);
   const { contents: [view] } = await first.readResource({ uri: tavern._meta.ui.resourceUri });
   assert.deepEqual(view._meta['openai/ui'].availableDisplayModes, ['inline', 'fullscreen']);

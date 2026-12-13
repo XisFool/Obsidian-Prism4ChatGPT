@@ -9,8 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $project = Join-Path $repo 'windows/Prism.Windows.csproj'
-$version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version
-$preview = "$version-preview.14"
+$preview = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version
+$version = $preview.Split('-')[0]
 $dotnetExe = (Get-Command $Dotnet -ErrorAction Stop).Source
 $nsisExe = (Get-Command $MakeNsis -ErrorAction Stop).Source
 $destinationPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
@@ -112,7 +112,7 @@ $files = @('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', '.agents/plugins/marke
     'scripts/Build-WindowsRelease.ps1', 'shared/settings.cjs', 'shared/preference-path.cjs',
     'native/LocalHost.cs', 'native/CdpTransport.cs', 'native/TcpListenerOwner.cs', 'native/suite-pets.mjs',
     'plugins/prism/package.json', 'plugins/prism/package-lock.json', 'plugins/prism/build.mjs',
-    'plugins/prism/mcp.json', 'plugins/prism/plugin.json', 'plugins/prism/.codex-plugin/plugin.json')
+    'plugins/prism/plugin.json', 'plugins/prism/.codex-plugin/plugin.json')
 foreach ($path in $files) {
     $target = Join-Path $source $path
     New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null

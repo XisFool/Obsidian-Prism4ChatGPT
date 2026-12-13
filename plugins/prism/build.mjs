@@ -5,7 +5,11 @@ import { join } from 'node:path';
 const windowsEdition = process.argv[2] === '--windows';
 const output = windowsEdition ? process.argv[3] : 'dist';
 if (!output) throw new Error('Supply an output directory for the Windows bundle.');
-const define = { __PRISM_WINDOWS__: JSON.stringify(windowsEdition) };
+const version = windowsEdition
+  ? (await readFile('../../windows/Prism.Windows.csproj', 'utf8')).match(/<Version>([^<]+)<\/Version>/)?.[1]
+  : JSON.parse(await readFile('plugin.json', 'utf8')).version;
+if (!version) throw new Error('Missing Prism version.');
+const define = { __PRISM_WINDOWS__: JSON.stringify(windowsEdition), __PRISM_VERSION__: JSON.stringify(version) };
 
 const [html, css] = await Promise.all([
   readFile('ui/tavern.html', 'utf8'),
