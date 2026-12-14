@@ -41,6 +41,8 @@ internal static class WindowsClient
         {
             using (host)
             {
+                // An activation in progress may not have a window or a listener yet.
+                if (window == 0) return await WaitForHostAsync(isolated, host.Pid, stop);
                 if (!host.Exited)
                 {
                     await RequestQuitAsync(host, window, stop, target);
@@ -58,19 +60,16 @@ internal static class WindowsClient
             }
 
             // Windows or the user may have reopened ChatGPT while the old process was exiting.
-            (host, _) = FindRunning(isolated, includeHiddenBare: target is not null);
+            (host, _) = FindRunning(isolated);
             if (host is not null)
             {
-                if (target is null && CdpTransport.PrivatePort(host) is not null) return host;
-                host.Dispose();
-                throw new HostException(target is null
-                    ? "ChatGPT 已通过另一个入口重新打开。请再次点击 ChatGPT + Prism。"
-                    : "ChatGPT 已重新打开。需要时请在新窗口再次启用 Prism。");
+                using (host) return await WaitForHostAsync(isolated, host.Pid, stop);
             }
         }
 
         stop.ThrowIfCancellationRequested();
-        return LocalHost.StartWindows(isolated, restartingFromPlugin: target is not null);
+        int activatedPid = LocalHost.StartWindows(isolated);
+        return await WaitForHostAsync(isolated, activatedPid, stop);
     }
 
     public static void FocusAttached()
@@ -85,42 +84,53 @@ internal static class WindowsClient
         catch (HostException) { } // The launcher that owns the mutex reports startup errors.
     }
 
-    private static (LocalHost? Host, nint Window) FindRunning(string? isolated, bool includeHiddenBare = true)
+    private static HostException MultipleClients() => new("检测到多个 ChatGPT 实例，Prism 无法安全选择要连接的窗口。");
+
+    private static (LocalHost? Host, nint Window) FindRunning(string? isolated)
     {
-        List<LocalHost> candidates = LocalHost.OpenWindowsCandidates(isolated);
-        LocalHost? selected = null;
-        nint selectedWindow = 0;
-        int bestPriority = 0;
-        bool tied = false;
+        var candidates = LocalHost.OpenWindowsCandidates(isolated);
+        if (candidates.Count == 0) return (null, 0);
+        if (candidates.Count == 1) return (candidates[0], FindWindow(candidates[0].Pid));
+        foreach (var candidate in candidates) candidate.Dispose();
+        throw MultipleClients();
+    }
+
+    internal static async Task<LocalHost> WaitForHostAsync(string? isolated, int activatedPid, CancellationToken stop)
+    {
+        // Windows may return a short-lived forwarding PID. Only attach to its successor
+        // after it exits and there is exactly one verified, connectable main process.
+        var wait = Stopwatch.StartNew();
+        while (wait.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            stop.ThrowIfCancellationRequested();
+            var candidates = LocalHost.OpenWindowsCandidates(isolated);
+            try
+            {
+                if (candidates.Count > 1 && wait.Elapsed >= TimeSpan.FromSeconds(2)) throw MultipleClients();
+                if (candidates is [var host] && (host.Pid == activatedPid || HasExited(activatedPid)) &&
+                    CdpTransport.PrivatePort(host) is not null)
+                {
+                    candidates.Clear();
+                    return host;
+                }
+            }
+            finally
+            {
+                foreach (var candidate in candidates) candidate.Dispose();
+            }
+            await Task.Delay(250, stop);
+        }
+        throw new HostException("未能连接唯一的 ChatGPT 实例。请检查已打开的窗口，完成任务并正常退出后再打开 ChatGPT + Prism。");
+    }
+
+    private static bool HasExited(int pid)
+    {
         try
         {
-            foreach (var candidate in candidates)
-            {
-                nint window = FindWindow(candidate.Pid);
-                bool visible = window != 0 && IsWindowVisible(window);
-                bool connectable = CdpTransport.PrivatePort(candidate) is not null;
-                if (!visible && !connectable && (window == 0 || !includeHiddenBare)) continue;
-                // Store activation can leave a second, hidden window. Prefer the visible client.
-                int priority = (visible ? 2 : 0) + (connectable ? 2 : 1);
-                if (priority < bestPriority) continue;
-                if (priority == bestPriority)
-                {
-                    tied = true;
-                    continue;
-                }
-                selected = candidate;
-                selectedWindow = window;
-                bestPriority = priority;
-                tied = false;
-            }
-            if (tied) throw new HostException("检测到多个 ChatGPT 实例，Prism 无法安全选择要连接的窗口。");
-            if (selected is not null) candidates.Remove(selected);
-            return (selected, selectedWindow);
+            using var process = Process.GetProcessById(pid);
+            return process.HasExited;
         }
-        finally
-        {
-            foreach (var candidate in candidates) candidate.Dispose();
-        }
+        catch (ArgumentException) { return true; }
     }
 
     private static async Task RequestQuitAsync(LocalHost host, nint window, CancellationToken stop, PluginTarget? target)

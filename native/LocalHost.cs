@@ -15,14 +15,16 @@ internal sealed class LocalHost(Process process, string executable, string? endp
     public bool Exited => process.HasExited;
     public bool VerifyProcess() => Matches(process, executable) && (packageName is null || PackageOf(process.Id) == packageName);
 
-    public static LocalHost StartWindows(string? isolated, bool restartingFromPlugin) => isolated is null
-        ? LaunchStore(restartingFromPlugin)
-        : LaunchIsolated(isolated, restartingFromPlugin);
+    public static int StartWindows(string? isolated) => isolated is null ? LaunchStore() : LaunchIsolated(isolated);
 
     public static List<LocalHost> OpenWindowsCandidates(string? isolated)
     {
         var package = isolated is null ? StorePackage() : default;
         string path = isolated is null ? Path.Combine(package.Path, "app", "ChatGPT.exe") : IsolatedExecutable(isolated);
+        // A Store install on another drive exposes its physical path before MainModule can
+        // report the registered WindowsApps junction. Accept either with the same package ID.
+        string imagePath = isolated is null && new DirectoryInfo(package.Path).LinkTarget is { } target
+            ? Path.Combine(target, "app", "ChatGPT.exe") : path;
         using var current = Process.GetCurrentProcess();
         int session = current.SessionId;
         var hosts = new List<LocalHost>();
@@ -31,8 +33,15 @@ internal sealed class LocalHost(Process process, string executable, string? endp
             bool retain = false;
             try
             {
-                if (!Matches(candidate, path) || candidate.SessionId != session ||
-                    PackageOf(candidate.Id) != package.Name) continue;
+                if (candidate.SessionId != session) continue;
+                using var handle = OpenProcess(0x1000, false, candidate.Id);
+                if (handle.IsInvalid) continue;
+                if (PackageOf(handle) != package.Name || IsChromiumChild(handle)) continue;
+                uint length = (uint)imagePath.Length + 1;
+                var image = new StringBuilder((int)length);
+                bool imageMatches = QueryFullProcessImageNameW(handle, 0, image, ref length) &&
+                    image.ToString().Equals(imagePath, StringComparison.OrdinalIgnoreCase);
+                if ((!imageMatches && !Matches(candidate, path)) || candidate.HasExited) continue;
                 hosts.Add(new LocalHost(candidate, path,
                     isolated is null ? null : Path.Combine(isolated, "electron", "DevToolsActivePort"), package.Name));
                 retain = true;
@@ -119,30 +128,11 @@ internal sealed class LocalHost(Process process, string executable, string? endp
         return GetPackageFullName(handle, ref length, name) == 0 ? name.ToString() : null;
     }
 
-    private static void RequireNoCompetingClient(string path, string? packageName)
+    private static void RequireNoCompetingClient(string? isolated)
     {
-        using var current = Process.GetCurrentProcess();
-        int session = current.SessionId;
-        bool found = false;
-        foreach (var candidate in Process.GetProcessesByName("ChatGPT"))
-        {
-            using (candidate)
-            {
-                try
-                {
-                    if (candidate.SessionId != session) continue;
-                    using var handle = OpenProcess(0x1000, false, candidate.Id);
-                    if (handle.IsInvalid) continue;
-                    uint length = (uint)path.Length + 1;
-                    var image = new StringBuilder((int)length);
-                    if (QueryFullProcessImageNameW(handle, 0, image, ref length) &&
-                        image.ToString().Equals(path, StringComparison.OrdinalIgnoreCase) && PackageOf(handle) == packageName &&
-                        !IsChromiumChild(handle) && !candidate.HasExited) found = true;
-                }
-                catch (InvalidOperationException) { }
-            }
-        }
-        if (found) throw new HostException("ChatGPT 已通过另一个入口启动。需要时请在新窗口再次启用 Prism。");
+        var hosts = OpenWindowsCandidates(isolated);
+        foreach (var host in hosts) host.Dispose();
+        if (hosts.Count != 0) throw new HostException("ChatGPT 已通过另一个入口启动。需要时请在新窗口再次启用 Prism。");
     }
 
     private static bool IsChromiumChild(SafeProcessHandle process)
@@ -176,29 +166,32 @@ internal sealed class LocalHost(Process process, string executable, string? endp
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    private static LocalHost LaunchStore(bool restartingFromPlugin)
+    [ComImport, Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IApplicationActivationManager
     {
-        var package = StorePackage();
-        string path = Path.Combine(package.Path, "app", "ChatGPT.exe");
+        void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appId,
+            [MarshalAs(UnmanagedType.LPWStr)] string arguments, uint options, out int processId);
+    }
 
-        string applicationData = LocalApplicationData(null);
-        string alias = Path.Combine(applicationData, "Microsoft", "WindowsApps", PackageFamily, "chatgpt-desktop.exe");
-        if (!File.Exists(alias))
-            throw new HostException("未找到 ChatGPT 商店版的启动别名 chatgpt-desktop.exe。");
-
-        // The package's execution alias passes command-line switches and retains package identity.
-        var start = new ProcessStartInfo(alias) { UseShellExecute = false };
-        start.ArgumentList.Add("--remote-debugging-port=0");
-        start.ArgumentList.Add("--remote-debugging-address=127.0.0.1");
-        if (restartingFromPlugin) RequireNoCompetingClient(path, package.Name);
-        var activated = Process.Start(start) ?? throw new HostException("无法启动 ChatGPT 商店版。");
-        if (!Matches(activated, path) || PackageOf(activated.Id) != package.Name)
+    private static int LaunchStore()
+    {
+        // Use the same application identity as Start and notification activations. The execution
+        // alias can select a different browser profile with an independent single-instance lock.
+        var type = Type.GetTypeFromCLSID(new Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C"), throwOnError: true)!;
+        var manager = (IApplicationActivationManager)Activator.CreateInstance(type)!;
+        try
         {
-            activated.Dispose();
-            throw new HostException("Prism did not receive a fresh ChatGPT process from Windows. Close ChatGPT and try again.");
+            RequireNoCompetingClient(null);
+            manager.ActivateApplication(PackageFamily + "!App",
+                "--remote-debugging-port=0 --remote-debugging-address=127.0.0.1", 0, out int pid);
+            if (pid <= 0) throw new HostException("Windows 未返回有效的 ChatGPT 进程。请检查已打开的窗口。");
+            return pid;
         }
-
-        return new LocalHost(activated, path, null, package.Name);
+        catch (COMException error)
+        {
+            throw new HostException($"Windows 未能激活 ChatGPT（0x{error.HResult:X8}）。请检查已打开的窗口后重试。");
+        }
+        finally { Marshal.ReleaseComObject(manager); }
     }
 
     public static string DefaultCodexHome() => Environment.GetEnvironmentVariable("CODEX_HOME") is { } configured &&
@@ -219,7 +212,7 @@ internal sealed class LocalHost(Process process, string executable, string? endp
         return present[0];
     }
 
-    private static LocalHost LaunchIsolated(string root, bool restartingFromPlugin)
+    private static int LaunchIsolated(string root)
     {
         string path = IsolatedExecutable(root);
         string electron = Profile(root, "electron");
@@ -241,13 +234,13 @@ internal sealed class LocalHost(Process process, string executable, string? endp
         start.ArgumentList.Add("--remote-debugging-address=127.0.0.1");
         start.ArgumentList.Add("--user-data-dir=" + electron);
         ConfigureIsolatedEnvironment(start, root);
-        if (restartingFromPlugin) RequireNoCompetingClient(path, null);
+        RequireNoCompetingClient(root);
         File.Delete(portFile);
         File.Delete(pidFile);
         File.Delete(Path.Combine(root, "prism-error.txt"));
-        var clientProcess = Process.Start(start) ?? throw new HostException("The isolated client could not be started.");
+        using var clientProcess = Process.Start(start) ?? throw new HostException("The isolated client could not be started.");
         File.WriteAllText(pidFile, clientProcess.Id.ToString(CultureInfo.InvariantCulture));
-        return new LocalHost(clientProcess, path, portFile);
+        return clientProcess.Id;
     }
 
     public static void ConfigureIsolatedEnvironment(ProcessStartInfo start, string root)
