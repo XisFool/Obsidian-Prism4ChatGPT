@@ -14,6 +14,31 @@
 
 **现阶段若要一次冷启动就有全部效果，请使用 ChatGPT + Prism。** 安装和升级步骤见[项目首页](../README.md#安装)。添加 Git 仓库作为插件市场不会执行 Windows 打包脚本，源码树也不包含预构建的酒馆和运行时。
 
+## Windows 通知与重复启动
+
+旧版通过执行别名启动时，商店版客户端可能使用 `web\chatgpt-desktop`，而官方入口与桌面通知使用 `web\Codex`。两个浏览器目录分别持有实例锁，恢复同一条本地会话时可能出现写入冲突。
+
+当前源码将插件重开和快捷方式冷启动统一到 [ActivateApplication](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication)，使用官方应用 ID 和仅本次生效的回环调试参数。启动器只发起一次激活，随后按 Windows 会话、包、程序路径和监听端口核对主进程。若 Windows 返回短暂转发进程的 PID，等待它退出后才连接唯一可用的主进程。冲突持续时停止，不自动关闭其他实例或改用执行别名。
+
+已有旧版实例不会自动切换目录。升级时请先保存草稿、等待任务完成并完全退出 ChatGPT。保留原有数据目录和会话文件。
+
+### 验证方式
+
+在仓库根目录用 PowerShell 7 和 .NET 10 运行隔离进程测试。测试使用临时的模拟客户端，不会激活商店版。将下列命令放在单独的 PowerShell 进程内执行，结束后清理暂存目录。
+
+```powershell
+$env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
+$scratch = (New-Item -ItemType Directory -Path '../ai_scratchpad/prism-launch-tests' -ErrorAction Stop).FullName
+$env:TEMP = $env:TMP = $scratch
+$env:DOTNET_CLI_HOME = $scratch
+dotnet build ./tests/windows-launch/LaunchTests.csproj --artifacts-path $scratch
+if ($LASTEXITCODE) { throw 'Launch test build failed' }
+& "$scratch/bin/LaunchTests/debug/LaunchTests.exe"
+if ($LASTEXITCODE) { throw 'Launch tests failed' }
+```
+
+商店版验收另需独立的 Windows 测试账户。先从原图标启动，记录主进程和浏览器目录。分别用插件重开和快捷方式冷启动，确认与原图标使用相同目录、效果已挂载。每条路径各点击 5 次真实提问通知，再检查原图标、任务栏、托盘恢复和会话深链。允许短暂转发进程，要求原主进程 PID 不变、会话可继续输入、效果仍在。结束主进程后观察 60 秒，确认 Prism 退出且没有重开。隔离进程测试不能替代这项验收。
+
 ## 原图标自动加载的两条路线
 
 ### 宿主直接提供聊天区扩展

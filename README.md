@@ -124,7 +124,7 @@
 
 - **安装中止，`install-error.txt` 提示「plugin marketplace list 步骤失败（退出码 1）」**：安装器依赖的 `codex plugin marketplace list` 在你的 Codex 配置下返回了非 0，而安装器不会把这条命令自己的报错写进 `install-error.txt`。请用商店版内置的 `codex.exe` 手动运行一次 `plugin marketplace list --json` 看完整报错，并确认使用的 Codex 配置目录与安装时相同。如果报错指向某个已注册但不存在的插件市场目录，备份该目录下的 `config.toml`（默认路径为 `%USERPROFILE%\.codex\config.toml`；设置了绝对路径 `CODEX_HOME` 时使用该目录）后删除那一段失效注册，再重跑安装包。原因未确认前不要直接改配置文件。
 - **酒馆设置能保存，但聊天区没有效果**：先在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**；ChatGPT 窗口被最小化或隐藏时不会绘制，请把窗口切到前台。仍不生效时，完全退出 ChatGPT，再从开始菜单打开 **ChatGPT + Prism**。
-- **提示「检测到多个 ChatGPT 实例」**：关闭多余的 ChatGPT 窗口或进程后重试。
+- **提示「检测到多个 ChatGPT 实例」或会话已在另一个窗口打开**：先保留能继续输入的窗口，等任务结束、保存草稿后，在多余的窗口按 Ctrl+Q 正常退出。若刚从旧版升级，请完全退出所有 ChatGPT 实例，再从 **ChatGPT + Prism** 打开。无需删除会话或锁文件。
 - **提示「此次启用请求已过期」或「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」**：握手只有几秒，期间 ChatGPT 主窗口必须保持前台且可见；点完不要切走窗口，在前台插件详情页重新点击即可。
 - **提示 `Prism is still running. Close it and try again.`**：先完全退出 **ChatGPT + Prism**（确认任务管理器里没有 `Prism.Windows.exe` 进程），再重新运行安装包。
 - **提示「ChatGPT 尚未退出」或「ChatGPT 已通过另一个入口重新打开」**：按提示完成客户端的退出确认，或回到 **ChatGPT + Prism** 入口重新打开。
