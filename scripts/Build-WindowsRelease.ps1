@@ -76,7 +76,7 @@ try {
 finally { Pop-Location }
 
 $bundle = Join-Path $stagingPath 'renderer.js'
-& $node -e 'const [tool,input,output]=process.argv.slice(1);require(tool).buildSync({entryPoints:[input],outfile:output,bundle:true,format:"iife",globalName:"PrismWindowsBundle",target:"chrome130",legalComments:"inline",minify:true})' `
+& $node -e 'const [tool,input,output]=process.argv.slice(1);require(tool).buildSync({entryPoints:[input],outfile:output,loader:{".html":"text",".css":"text"},bundle:true,format:"iife",globalName:"PrismWindowsBundle",target:"chrome130",legalComments:"inline",minify:true})' `
     $bundler (Join-Path $repo 'windows/renderer.mjs') $bundle
 if ($LASTEXITCODE) { throw "Prism renderer build failed with exit code $LASTEXITCODE" }
 

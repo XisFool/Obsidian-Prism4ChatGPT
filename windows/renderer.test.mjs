@@ -99,6 +99,245 @@ async function openRenderer(t, root, url) {
   return { send, evaluate };
 }
 
+test('Codex Dock shares settings, respects focus, and restores the workspace', { timeout: 30000 }, async t => {
+  const root = await mkdtemp(join(PRISM_TEST_TMP, 'prism-dock-'));
+  const url = pathToFileURL(join(root, 'dock.html'));
+  const sidebar = `<aside id="app-shell-sidebar"><button aria-haspopup="menu">
+    <span class="sr-only">Codex</span><svg data-no-autosize viewBox="0 0 322 80"></svg>
+    </button>示例工作区</aside>`;
+  await writeFile(url, fixture.replace('<aside>示例工作区</aside><main>', sidebar + '<main data-app-shell-main-pane>').replace('<div id="shell">', `
+    <style>
+      #shell { box-sizing:border-box; width:100% }
+      #bar { height:40px; position:absolute; width:100%; --spacing-token-safe-header-right:140px }
+      #bar button { position:absolute; right:140px; width:50px; height:36px }
+      .ComposerLayoutBody_fixture { width:min(620px, calc(100vw - 220px)) }
+    </style>
+    <div id="shell" data-app-shell-frame data-app-shell-sidebar-open="true" data-app-shell-workspace-row data-app-shell-workspace>
+    <header id="bar" data-app-shell-titlebar><div data-app-shell-main-titlebar><button>宿主</button></div></header>`));
+  const { send, evaluate } = await openRenderer(t, root, url.href);
+  async function press(code, key, modifiers, windowsVirtualKeyCode) {
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', { type, code, key, modifiers, windowsVirtualKeyCode });
+    }
+  }
+  const bundle = await readFile(PRISM_RENDERER_BUNDLE, 'utf8');
+  await evaluate(`${bundle}
+    let api = PrismWindowsBundle.mount(), snapshot = ${JSON.stringify(settings.windowsDefaults)};
+    api.refresh(snapshot);
+    const host = () => document.querySelector('[data-prism-dock]');
+    const get = s => host().shadowRoot.querySelector(s);
+    const editor = document.querySelector('.ProseMirror');
+    const key = opts => window.dispatchEvent(new KeyboardEvent('keydown',
+      { code:'KeyP', altKey:true, shiftKey:true, cancelable:true, ...opts }));
+    let beat = setInterval(() => api.refresh(snapshot), 500);
+    true`);
+  await eventually(() => evaluate('!!host()'));
+  await evaluate(`const brand = document.querySelector('#app-shell-sidebar .sr-only');
+    const logo = document.querySelector('#app-shell-sidebar svg');
+    logo.setAttribute('viewBox','0 0 123.983911 18');
+    brand.textContent='ChatGPT Work'; api.refresh(snapshot); true`);
+  await eventually(() => evaluate('!host()'));
+  assert.equal(await evaluate('key()'), true);
+  await evaluate(`logo.setAttribute('viewBox','0 0 322 80'); brand.textContent='Codex'; api.refresh(snapshot); true`);
+  await eventually(() => evaluate('!!host()'));
+  await evaluate(`const sidebar = document.querySelector('#app-shell-sidebar'), shell = document.querySelector('#shell');
+    shell.dataset.appShellSidebarOpen='false'; sidebar.removeAttribute('id'); api.refresh(snapshot); true`);
+  await wait(150);
+  assert.equal(await evaluate('!!host()'), true);
+  await evaluate(`shell.dataset.appShellSidebarOpen='true'; sidebar.id='app-shell-sidebar'; api.refresh(snapshot); true`);
+  await evaluate(`PrismWindowsBundle.mount(); editor.textContent='未发出的草稿'; editor.focus(); key({repeat:true}); key({isComposing:true}); true`);
+  assert.deepEqual(await evaluate(`[document.querySelectorAll('[data-prism-dock]').length, get('#drawer').inert,
+    get('#trigger').hidden, get('#trigger').getBoundingClientRect().right <= document.querySelector('#bar button').getBoundingClientRect().left]`),
+    [1, true, false, true]);
+  await press('KeyP', 'P', 9, 80);
+  assert.equal(await evaluate('host().shadowRoot.activeElement?.id'), 'drawer');
+  await press('Escape', 'Escape', 0, 27);
+  assert.deepEqual(await evaluate('[get("#drawer").inert, document.activeElement === editor]'), [true, true]);
+  await wait(240);
+  const center = await evaluate(`(() => {
+    const r = get('#trigger').getBoundingClientRect();
+    return { x:r.left + r.width / 2, y:r.top + r.height / 2 };
+  })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await send('Input.dispatchMouseEvent', { type, ...center, button:'left', clickCount:1 });
+  }
+  await wait(240);
+  assert.equal(await evaluate('host().shadowRoot.activeElement?.id'), 'drawer');
+  assert.deepEqual(await evaluate(`[get('#drawer').inert, get('#drawer').offsetWidth, get('.scroll').scrollWidth <= get('.scroll').clientWidth,
+    get('#appearance').getAttribute('aria-selected'), !!get('#tavern'), host().shadowRoot.querySelectorAll('[data-slot] canvas').length]`),
+    [false, 424, true, 'true', false, 5]);
+  const shot = async name => {
+    if (!PRISM_RENDERER_EVIDENCE) return;
+    const image = await send('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(PRISM_RENDERER_EVIDENCE, name + '.png'), Buffer.from(image.data, 'base64'));
+  };
+  await shot('dock-dark');
+  const left = await evaluate("get('#drawer').getBoundingClientRect().left");
+  for (const [type, x] of [['mousePressed', left + 2], ['mouseMoved', left - 38], ['mouseReleased', left - 38]]) {
+    await send('Input.dispatchMouseEvent', { type, x, y: 180, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  }
+  assert.equal(await evaluate("get('#drawer').offsetWidth"), 464);
+  await evaluate("get('#resize').dispatchEvent(new MouseEvent('dblclick')); true");
+  await press('Escape', 'Escape', 0, 27);
+  assert.deepEqual(await evaluate('[get("#drawer").inert, document.activeElement === editor, editor.textContent]'), [true, true, '未发出的草稿']);
+  await evaluate(`get('#trigger').click(); get('#pin').click();
+    get('#resize').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'})); true`);
+  await wait(150);
+  assert.deepEqual(await evaluate(`[get('#drawer').offsetWidth, innerWidth - document.querySelector('#shell').offsetWidth,
+    !!document.querySelector('[data-prism-split]')]`), [434, 434, true]);
+  await evaluate(`const preview = document.createElement('aside');
+    preview.dataset.appShellFocusArea = 'right-panel';
+    preview.style = 'position:absolute;right:0;top:40px;bottom:0;width:280px;padding:0';
+    document.querySelector('#shell').append(preview); true`);
+  await eventually(() => evaluate("!document.querySelector('[data-prism-split]')"));
+  await evaluate(`preview.innerHTML = '<div data-app-shell-pane-content-viewport></div>';
+    preview.inert = true; preview.ariaHidden = 'true'; preview.style.width = '0'; true`);
+  await eventually(() => evaluate("!!document.querySelector('[data-prism-split]')"));
+  await evaluate(`preview.inert = false; preview.ariaHidden = 'false'; preview.style.width = '280px';
+    preview.innerHTML = '<div data-work-side-chat><div data-composer-placement="side" style="height:60px">侧聊</div></div>';
+    true`);
+  await eventually(() => evaluate("!document.querySelector('[data-prism-split]')"));
+  assert.deepEqual(await evaluate('[!!host(), get("#drawer").inert, get("#pin").ariaPressed]'), [true, false, 'true']);
+  await evaluate('preview.remove(); true');
+  await eventually(() => evaluate("!!document.querySelector('[data-prism-split]')"));
+  await evaluate(`clearInterval(beat); api.dispose(); api = PrismWindowsBundle.mount(); api.refresh(snapshot);
+    beat = setInterval(() => api.refresh(snapshot), 500); true`);
+  await eventually(() => evaluate('!!host()'));
+  assert.deepEqual(await evaluate(`[get('#drawer').inert, get('#pin').getAttribute('aria-pressed'), get('#drawer').offsetWidth]`),
+    [true, 'true', 434]);
+  await evaluate('key(); true');
+  await evaluate(`get('#resize').dispatchEvent(new MouseEvent('dblclick')); document.body.dispatchEvent(new PointerEvent('pointerdown')); true`);
+  assert.equal(await evaluate(`get('#drawer').inert`), false);
+  await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 720, deviceScaleFactor: 1, mobile: false });
+  await eventually(() => evaluate(`!document.querySelector('[data-prism-split]') && !get('#drawer').inert`));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 720, deviceScaleFactor: 1, mobile: false });
+  await eventually(() => evaluate(`!!document.querySelector('[data-prism-split]') && !get('#drawer').inert`));
+  await evaluate(`get('#pin').click(); document.body.dispatchEvent(new PointerEvent('pointerdown')); true`);
+  assert.equal(await evaluate(`get('#drawer').inert`), true);
+  await evaluate(`key(); get('[name="theme"][value="crystal"]').click(); true`);
+  const request = await evaluate('api.dockRequest()');
+  assert.deepEqual(request.patch, { theme: 'crystal' });
+  assert.deepEqual(await evaluate('api.dockRequest()'), request);
+  assert.deepEqual(await evaluate("api.dockRequest({id:'stale'})"), request);
+  await evaluate(`api.refresh(snapshot); api.dockRequest({id: 'expired'});
+    get('[data-scene-preset="ultra"]').click(); get('#open-stage').click();
+    get('[data-slot="c"]').click(); get('[data-slot="w"]').click(); true`);
+  assert.equal(await evaluate(`get('[name="theme"][value="crystal"]').checked`), true);
+  await evaluate(`snapshot.theme='crystal'; document.documentElement.className='light';
+    api.dockRequest({id:'${request.id}',structuredContent:{ state:snapshot,hostAppearance:'applied' }}); true`);
+  const merged = await evaluate('api.dockRequest()');
+  assert.deepEqual(merged.patch.rosterSlots, { c: false, w: false });
+  assert.equal(merged.patch.ambientGlow, 100);
+  await evaluate(`api.dockRequest({id:'${merged.id}',structuredContent:null}); true`);
+  await eventually(() => evaluate(`get('footer').hasAttribute('data-error') && get('[data-slot="c"]').getAttribute('aria-pressed') === 'true'`));
+  await evaluate(`get('[data-roster="off"]').click(); true`);
+  const roster = await evaluate('api.dockRequest()');
+  assert.deepEqual(roster.patch, { roster: 'off' });
+  await evaluate(`snapshot.roster='off'; api.refresh(snapshot); api.dockRequest({id:'${roster.id}',structuredContent:{state:snapshot}}); true`);
+  await eventually(() => evaluate(`get('.dock').dataset.theme === 'crystal' && get('[data-roster="off"]').getAttribute('aria-pressed') === 'true'`));
+  await evaluate(`snapshot.roster='quad'; api.refresh(snapshot); true`);
+  await eventually(() => evaluate(`get('[data-roster="quad"]').getAttribute('aria-pressed') === 'true'`));
+  await wait(250);
+  await shot('dock-pets');
+  await evaluate(`snapshot.ambientGlow=70; get('#appearance').click(); api.refresh(snapshot); true`);
+  await eventually(() => evaluate(`get('[name="ambientGlow"][value="70"]').checked`));
+  await wait(250);
+  await shot('dock-light');
+  await evaluate(`get('[name="ambientGlow"][value="35"]').click(); true`);
+  const uncertain = await evaluate('api.dockRequest()');
+  await evaluate(`api.dockRequest({id:'${uncertain.id}',uncertain:true}); true`);
+  const recovery = await evaluate('api.dockRequest()');
+  assert.equal(recovery.patch, null);
+  assert.notEqual(recovery.id, uncertain.id);
+  await evaluate(`snapshot.ambientGlow=35; api.refresh(snapshot);
+    api.dockRequest({id:'${recovery.id}',structuredContent:{state:snapshot}}); true`);
+  await eventually(() => evaluate(`get('footer').textContent.includes('重新读取') && get('[name="ambientGlow"][value="35"]').checked`));
+  assert.equal(await evaluate('api.dockRequest()'), null);
+  await evaluate(`clearInterval(beat); api.refresh(snapshot); true`);
+  await wait(100);
+  await evaluate(`api.refresh({version:-7}); true`);
+  const invalidRead = await eventually(() => evaluate('api.dockRequest()'));
+  assert.equal(invalidRead.patch, null);
+  assert.equal(await evaluate(`get('#pets').matches(':disabled')`), true);
+  await evaluate(`snapshot.ambientGlow=70;
+    api.dockRequest({id:'${invalidRead.id}',structuredContent:{state:snapshot,repaired:true}}); true`);
+  await eventually(() => evaluate(`get('[name="ambientGlow"][value="70"]').checked && !get('#pets').matches(':disabled')`));
+  await evaluate(`api.refresh(null); true`);
+  await wait(100);
+  assert.equal(await evaluate('api.dockRequest()'), null);
+  await evaluate(`key(); api.refresh(snapshot); true`);
+  await wait(125);
+  await evaluate(`api.refresh(null); true`);
+  await eventually(() => evaluate(`get('#pets').matches(':disabled')`));
+  assert.equal(await evaluate('api.dockRequest()'), null);
+  const reopened = await evaluate('key(); api.dockRequest()');
+  assert.equal(reopened.patch, null);
+  await evaluate(`api.dockRequest({id:'${reopened.id}',structuredContent:{state:snapshot}}); true`);
+  await evaluate(`api.refresh(snapshot); beat = setInterval(() => api.refresh(snapshot), 500); true`);
+  for (const deviceScaleFactor of [1, 1.25, 1.5]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 790, deviceScaleFactor, mobile: false });
+    await eventually(() => evaluate(`get('#drawer').getBoundingClientRect().right === innerWidth && !get('#trigger').hidden &&
+      get('#trigger').getBoundingClientRect().right < document.querySelector('#bar button').getBoundingClientRect().left &&
+      get('.scroll').scrollWidth <= get('.scroll').clientWidth`));
+  }
+  await evaluate(`const dialogs = document.createElement('div');
+    dialogs.innerHTML = '<div role="dialog" hidden></div><div role="dialog" style="position:fixed;top:10px;left:20px;width:300px;height:200px"></div>';
+    document.body.append(dialogs); true`);
+  await eventually(() => evaluate('!host()'));
+  assert.equal(await evaluate('key()'), true);
+  await evaluate('dialogs.remove(); true');
+  await eventually(() => evaluate('host() && get("#drawer").inert'));
+  await evaluate(`const detail = document.createElement('div');
+    detail.innerHTML = '<h1>Prism Tavern Preview</h1><div role="dialog" style="position:fixed;top:10px;left:10px;width:400px;height:300px"><h2>打开酒馆</h2>' +
+      '<div data-mcp-app-portal-target><div data-mcp-app-inline-surface="standalone"><div data-loading-indicator></div></div></div></div>' +
+      '<webview title="打开酒馆"></webview>';
+    document.body.append(detail);
+    const portal = detail.querySelector('[data-mcp-app-portal-target]');
+    const originalNow = Date.now; let retries = 0; true`);
+  await eventually(() => evaluate('!host()'));
+  await evaluate(`detail.querySelector('webview').remove();
+    portal.innerHTML = '<div class="bg-surface-recovery">未能显示 打开酒馆<button>重试</button></div>';
+    portal.querySelector('button').onclick = () => retries++; true`);
+  await wait(100);
+  assert.equal(await evaluate('retries'), 0);
+  await evaluate(`Date.now = () => originalNow() + 20000; detail.querySelector('h1').textContent='Other'; api.refresh(snapshot); true`);
+  await wait(100);
+  assert.equal(await evaluate('retries'), 0);
+  await evaluate(`detail.querySelector('h1').textContent='Prism Tavern Preview'; api.refresh(snapshot); true`);
+  await eventually(() => evaluate('retries === 1'));
+  await evaluate('api.refresh(snapshot); true');
+  await wait(100);
+  assert.equal(await evaluate('retries'), 1);
+  await evaluate('Date.now=originalNow; detail.remove(); true');
+  await eventually(() => evaluate('!!host()'));
+  await evaluate(`const tavern = document.createElement('webview'); tavern.title='打开酒馆';
+    const cover = document.createElement('div'); cover.style='position:fixed;inset:0';
+    tavern.style='display:block;width:100%;height:100%'; cover.append(tavern); document.body.append(cover); true`);
+  await eventually(() => evaluate('!host()'));
+  await evaluate('cover.remove(); true');
+  await eventually(() => evaluate('host() && get("#drawer").inert'));
+  await evaluate(`document.querySelector('#composer').removeAttribute('data-codex-composer-root'); api.refresh(snapshot); true`);
+  await eventually(() => evaluate('!host()'));
+  assert.equal(await evaluate('key()'), true);
+  await evaluate(`document.querySelector('#composer').setAttribute('data-codex-composer-root','');
+    document.querySelector('#bar').remove(); api.refresh(snapshot); true`);
+  await eventually(() => evaluate('host() && get("#trigger").hidden'));
+  await evaluate('editor.focus(); key(); true');
+  assert.equal(await evaluate('get("#drawer").inert'), false);
+  await evaluate('clearInterval(beat); api.dispose(); true');
+  assert.equal(await evaluate('document.activeElement === editor'), true);
+  assert.deepEqual(await evaluate(`[!!host(), !!document.querySelector('[data-prism-split]'), key(), editor.textContent]`),
+    [false, false, true, '未发出的草稿']);
+  await evaluate('api = PrismWindowsBundle.mount(); true');
+  await eventually(() => evaluate('!!host()'));
+  const read = await evaluate('key(); api.dockRequest()');
+  assert.equal(read.patch, null);
+  await evaluate(`api.dockRequest({id:'${read.id}', structuredContent:{state:snapshot}}); true`);
+  await eventually(() => evaluate(`get('[name="ambientGlow"][value="70"]').checked && !get('#pets').matches(':disabled')`));
+  assert.equal(await evaluate(`const other = document.querySelector('#composer button');
+    other.focus(); api.dispose(); document.activeElement === other`), true);
+});
+
 test('isolated renderer paints behind native content and cleans up on each mount', { timeout: 35000 }, async t => {
   assert.ok(PRISM_CHROME && PRISM_RENDERER_BUNDLE && PRISM_TEST_TMP,
     'Set PRISM_CHROME, PRISM_RENDERER_BUNDLE, and PRISM_TEST_TMP for the isolated test.');

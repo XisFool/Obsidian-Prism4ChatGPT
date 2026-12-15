@@ -1,11 +1,16 @@
 import { createPets } from '../native/suite-pets.mjs';
 import { createBackground } from './background.mjs';
 import { hostAppearance } from './host-appearance.mjs';
+import { createDock } from './dock.mjs';
 import { windowsDefaults, validateWindowsSnapshot } from '../shared/settings.cjs';
 
 const instanceKey = '__prismChatGptWindows';
 const tavernView = 'webview[title="打开酒馆"]';
 const floatingSurface = '[data-floating-chat-surface][data-floating-chat-dock-position]';
+const hostDialogs = '[role="dialog"], [role="alertdialog"], dialog[open]';
+const auxiliaryComposer = `${floatingSurface}, ${hostDialogs}, [data-work-side-chat], [data-composer-placement="side"], ` +
+  '[data-app-shell-right-panel], [data-app-shell-focus-area="right-panel"], [data-app-shell-tab-panel-controller="right"], ' +
+  '[data-app-shell-active-page="false"]';
 
 function visible(node) {
   if (!node?.isConnected || node.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
@@ -19,7 +24,7 @@ function findComposer(root = document) {
   const selector = root === document ? '[data-composer-placement]' : '[data-composer-placement], [data-chatgpt-composer]';
   const composers = [...root.querySelectorAll(selector)].filter(node => {
     const enclosingComposer = node.parentElement.closest(selector);
-    return visible(node) && (root !== document || !node.closest(floatingSurface)) &&
+    return visible(node) && (root !== document || !node.closest(auxiliaryComposer)) &&
       (!enclosingComposer || !root.contains(enclosingComposer));
   });
   if (composers.length !== 1) return null;
@@ -44,11 +49,22 @@ function findComposer(root = document) {
     activeId: `${location.pathname}${location.search}${location.hash}` };
 }
 
+function sidebarMode(shell) {
+  const sidebar = shell.querySelector('#app-shell-sidebar');
+  if (!sidebar) return null;
+  // The switch renders the current brand's accessible name next to its wordmark.
+  const wordmark = sidebar.querySelector('button[aria-haspopup="menu"] .sr-only + svg[data-no-autosize]');
+  const brand = wordmark?.previousElementSibling.textContent.trim();
+  if (brand) return brand === 'Codex' ? 'codex' : 'other';
+  if (sidebar.querySelector('svg[data-no-autosize][viewBox="0 0 322 80"]')) return 'codex';
+  return 'other';
+}
+
 function findSurface(placement) {
   const login = document.querySelector('[data-desktop-login-surface]');
   if (visible(login)) return login;
   const anchor = placement?.composer ?? [...document.querySelectorAll('[data-composer-placement], [data-conversation-content]')]
-    .find(node => visible(node) && !node.closest(floatingSurface));
+    .find(node => visible(node) && !node.closest(auxiliaryComposer));
   if (!anchor) return null;
   for (let parent = anchor.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
     const rect = parent.getBoundingClientRect();
@@ -61,11 +77,35 @@ function findSurface(placement) {
 }
 
 function coversWorkspace(view) {
-  if (!visible(view) || view.closest('[role="dialog"]') || getComputedStyle(view.parentElement).position !== 'fixed') {
+  if (!visible(view) || view.closest(hostDialogs) || getComputedStyle(view.parentElement).position !== 'fixed') {
     return false;
   }
   const { left, right } = view.getBoundingClientRect();
   return left <= innerWidth * 0.2 && right >= innerWidth - 1;
+}
+
+// On a cold profile the host can time out before the Tavern frame runs any code.
+// Only retry its own initial load failure, once per plugin details dialog.
+function recoverTavern(dialog, views, attempts) {
+  const portal = dialog.querySelector('[data-mcp-app-portal-target]');
+  if (!portal || dialog.querySelector('h2')?.textContent.trim() !== '打开酒馆' ||
+      ![...document.querySelectorAll('h1')].some(h => h.textContent.trim() === 'Prism Tavern Preview')) return;
+  const started = attempts.get(dialog);
+  if (started === null) return;
+  if (portal.querySelector('[data-mcp-app-inline-surface="standalone"]') && views.length === 1) {
+    if (started === undefined) attempts.set(dialog, Date.now());
+    if (!portal.querySelector('[data-loading-indicator]') && getComputedStyle(views[0]).opacity === '1') {
+      attempts.set(dialog, null);
+    }
+    return;
+  }
+  if (started === undefined || Date.now() - started < 15000) return;
+  const recovery = portal.querySelector('.bg-surface-recovery');
+  const actions = recovery?.querySelectorAll('button');
+  if (actions?.length !== 1 || !visible(actions[0]) || actions[0].disabled ||
+      actions[0].getAttribute('aria-disabled') === 'true' || !/^(重试|Retry|Try again)$/i.test(actions[0].textContent.trim())) return;
+  attempts.set(dialog, null);
+  actions[0].click();
 }
 
 // Adapted 2026-12-12 from RMvdesi/obsidian-prism's prism-rim-canvas.js (GPL-3.0-only).
@@ -175,8 +215,11 @@ export function mount() {
   const { signal } = events;
   const updateRim = createComposerRim(signal, pets.setRimLight);
   let preferences = windowsDefaults;
+  let dock, snapshot = null, dockFailed = false;
+  let confirmedCodex;
   let disposed = false, frame = 0, lease;
   let taverns = [];
+  const tavernAttempts = new WeakMap();
   const tavernResize = new ResizeObserver(schedule);
 
   function reconcile() {
@@ -195,6 +238,32 @@ export function mount() {
     const covered = taverns.some(coversWorkspace);
     updateRim(floatingPlacement ?? (covered ? null : placement), preferences);
     background.update(covered ? null : findSurface(placement), placement, preferences);
+    const composer = placement?.composer;
+    const shell = composer?.closest('[data-app-shell-frame]');
+    const mode = sidebarMode(shell ?? document);
+    if (mode === 'codex' && placement) confirmedCodex = placement;
+    else if (mode === 'other' || (placement && (placement.editor !== confirmedCodex?.editor ||
+      placement.activeId !== confirmedCodex?.activeId))) confirmedCodex = null;
+    // The native sidebar can unmount after collapsing. Keep the confirmation for its current editor and route.
+    const codexMode = mode === 'codex' || (!mode && shell?.dataset.appShellSidebarOpen === 'false' &&
+      Boolean(confirmedCodex));
+    const dialogs = [...document.querySelectorAll(hostDialogs)].filter(visible);
+    if (dialogs.length === 1) recoverTavern(dialogs[0], views, tavernAttempts);
+    const codex = !covered && !dialogs.length &&
+      codexMode &&
+      composer?.matches('[data-codex-composer-root]:not([data-dot-composer="true"])') &&
+      composer.closest('[data-app-shell-main-pane]') && composer.closest('[data-app-shell-workspace]') &&
+      !composer.closest('[data-chatgpt-composer]');
+    if (!dockFailed && (codex || dock)) {
+      try {
+        dock ??= createDock(schedule);
+        dock.reconcile(codex ? composer : null, snapshot);
+      } catch {
+        dockFailed = true;
+        dock?.dispose();
+        dock = null;
+      }
+    }
   }
 
   function schedule() {
@@ -203,8 +272,9 @@ export function mount() {
 
   const observer = new MutationObserver(schedule);
   observer.observe(document.body, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['hidden', 'aria-hidden', 'inert', 'data-composer-placement', 'data-composer-rail-placement',
-      'data-composer-layout', 'data-composer-radius-variant'] });
+    attributeFilter: ['hidden', 'aria-hidden', 'inert', 'role', 'open', 'data-state', 'data-app-shell-active-page',
+      'data-codex-composer-root', 'data-composer-placement', 'data-composer-rail-placement', 'data-composer-layout',
+      'data-composer-radius-variant', 'data-app-shell-sidebar-open', 'viewBox', 'aria-label'] });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
   document.addEventListener('visibilitychange', schedule, { signal });
   window.addEventListener('resize', schedule, { signal });
@@ -219,16 +289,19 @@ export function mount() {
     events.abort();
     observer.disconnect();
     tavernResize.disconnect();
+    dock?.dispose();
     background.dispose();
     pets.dispose();
     if (globalThis[instanceKey] === api) delete globalThis[instanceKey];
   }
 
   const api = {
+    dockRequest: reply => dock?.exchange(reply) ?? null,
     hostAppearance: mode => disposed ? null : hostAppearance(mode),
-    refresh(snapshot) {
+    refresh(value) {
       if (disposed) return false;
-      preferences = validateWindowsSnapshot(snapshot) ?? preferences;
+      snapshot = validateWindowsSnapshot(value);
+      if (snapshot) preferences = snapshot;
       clearTimeout(lease);
       lease = setTimeout(dispose, 6500);
       schedule();
