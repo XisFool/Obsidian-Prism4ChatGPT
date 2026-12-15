@@ -21,6 +21,9 @@ internal static class RendererBridge
         startup.CancelAfter(TimeSpan.FromSeconds(35));
         var activeStop = startup.Token;
         var appearance = new HostAppearance(preferences);
+        using var requestStop = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var requests = new DockPreferences.Requests(
+            (request, token) => DockPreferences.SubmitAsync(request, preferences, token), requestStop.Token);
 
         bool Verified() => !host.Exited && host.VerifyProcess() && TcpListenerOwner.IsLoopbackOnly(port, host.Pid);
 
@@ -40,19 +43,39 @@ internal static class RendererBridge
                         await socket.ConnectAsync(target, connect.Token);
                         var page = new Page(socket);
                         var selection = Stopwatch.StartNew();
+                        bool selectionChanged = false;
+                        string? requestId = null;
+                        async Task<bool> SameTargetAsync()
+                        {
+                            var selected = await FindPageAsync(http, port, activeStop);
+                            selectionChanged = selected != target;
+                            return !selectionChanged;
+                        }
                         try
                         {
                             while (!activeStop.IsCancellationRequested && Verified())
                             {
                                 if (selection.ElapsedMilliseconds >= 2000)
                                 {
-                                    if (await FindPageAsync(http, port, activeStop) != target) break;
+                                    if (!await SameTargetAsync()) break;
                                     selection.Restart();
                                 }
+                                // Never wait for a preference write in the polling loop. A theme save
+                                // itself waits for ApplyAsync below to acknowledge the requested mode.
+                                var completed = requests.FindReply(target, requestId);
+                                var reply = completed is not null ? await completed : null;
                                 var snapshot = ReadSnapshot(preferences);
-                                var refreshed = await page.EvaluateAsync($"({AppPage}) && {Root}?.refresh({JsonSerializer.Serialize(snapshot)}) === true", activeStop);
-                                bool mounted = refreshed.ValueKind == JsonValueKind.True ||
+                                string exchange = $"api.dockRequest?.({JsonSerializer.Serialize(reply)}) ?? true";
+                                var refreshed = await page.EvaluateAsync($"({AppPage}) && ((api) => api?.refresh({JsonSerializer.Serialize(snapshot)}) === true && ({exchange}))({Root})", activeStop);
+                                bool mounted = refreshed.ValueKind is JsonValueKind.True or JsonValueKind.Object ||
                                     (await page.EvaluateAsync(mount, activeStop)).ValueKind == JsonValueKind.True;
+                                requestId = refreshed.ValueKind == JsonValueKind.Object ? GetString(refreshed, "id") : null;
+                                if (Guid.TryParseExact(requestId, "D", out _) && requests.CanSubmit(target, requestId!) && Verified())
+                                {
+                                    if (!await SameTargetAsync()) break;
+                                    selection.Restart();
+                                    if (Verified()) requests.Submit(target, requestId!, refreshed);
+                                }
                                 if (mounted && activeStop == startup.Token)
                                 {
                                     activeStop.ThrowIfCancellationRequested();
@@ -65,7 +88,7 @@ internal static class RendererBridge
                         }
                         finally
                         {
-                            if (socket.State == WebSocketState.Open && Verified())
+                            if ((selectionChanged || activeStop.IsCancellationRequested) && socket.State == WebSocketState.Open && Verified())
                             {
                                 try { await page.EvaluateAsync($"({AppPage}) && {Root}?.dispose()"); }
                                 catch (Exception error) when (IsTransient(error)) { }
@@ -81,6 +104,11 @@ internal static class RendererBridge
         catch (OperationCanceledException) when (activeStop == startup.Token && startup.IsCancellationRequested && !stop.IsCancellationRequested)
         {
             throw new HostException("Prism 无法识别当前 ChatGPT 窗口。请完全退出 ChatGPT，再打开 ChatGPT + Prism。");
+        }
+        finally
+        {
+            requestStop.Cancel();
+            await requests.Completion;
         }
     }
 

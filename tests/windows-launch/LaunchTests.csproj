@@ -7,5 +7,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../native/LocalHost.cs;../../native/CdpTransport.cs;../../native/TcpListenerOwner.cs;../../windows/WindowsClient.cs" />
+    <Compile Include="../../windows/DockPreferences.cs" />
+    <None Condition="'$(PRISM_WINDOWS_PLUGIN)' != ''" Include="$(PRISM_WINDOWS_PLUGIN)/runtime/node.exe"
+          Link="marketplace/plugins/prism/runtime/node.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Condition="'$(PRISM_WINDOWS_PLUGIN)' != ''" Include="$(PRISM_WINDOWS_PLUGIN)/dist/server.cjs"
+          Link="marketplace/plugins/prism/dist/server.cjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 
 // The isolated launcher runs a copy of this apphost named ChatGPT.exe. Never activate the Store app.
 if (args.Any(a => a.StartsWith("--user-data-dir=")))
@@ -25,7 +26,7 @@ if (args.Any(a => a.StartsWith("--user-data-dir=")))
     return;
 }
 
-using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(50));
 var stop = timeout.Token;
 var root = Directory.CreateTempSubdirectory("prism-launch-");
 string client = root.CreateSubdirectory("client").FullName;
@@ -51,6 +52,100 @@ static void Check(bool condition, string test)
 
 try
 {
+    var queued = new TaskCompletionSource<DockPreferences.Reply>();
+    int submissions = 0;
+    var requests = new DockPreferences.Requests((request, _) =>
+    {
+        submissions++;
+        return queued.Task;
+    }, stop);
+    var target = new Uri("ws://127.0.0.1/devtools/page/main");
+    var another = new Uri("ws://127.0.0.1/devtools/page/another");
+    string id = Guid.NewGuid().ToString("D");
+    var message = JsonSerializer.SerializeToElement(new { id, patch = new { desktopPets = false } });
+    Check(requests.CanSubmit(target, id) && requests.FindReply(target, id) is null,
+        "Dock can accept a repeated request after page verification disconnects");
+    requests.Submit(target, id, message);
+    Check(!requests.CanSubmit(target, id) && !requests.CanSubmit(another, id) && requests.FindReply(target, id) is null,
+        "Dock serializes accepted requests across a debugger disconnect");
+    var reply = new DockPreferences.Reply(id);
+    queued.SetResult(reply);
+    Check(!requests.CanSubmit(target, id) && requests.CanSubmit(another, id) && submissions == 1 &&
+        await requests.FindReply(target, id)! == reply && await requests.FindReply(target, id)! == reply &&
+        requests.FindReply(another, id) is null, "Dock replays a lost acknowledgment only to the original debugger page");
+
+    if (Environment.GetEnvironmentVariable("PRISM_WINDOWS_PLUGIN") is { Length: > 0 })
+    {
+        string file = Path.Combine(root.FullName, "PrismChatGPTWindows", "preferences.json");
+        Task<DockPreferences.Reply> Patch(object patch, CancellationToken? cancellation = null) => DockPreferences.SubmitAsync(
+            JsonSerializer.SerializeToElement(new { id = Guid.NewGuid(), patch }), file, cancellation ?? stop);
+        var blocked = await Patch(new { command = "enable_prism" });
+        var invalid = await Patch(new { ambientGlow = 12 });
+        Check(blocked.structuredContent is null && invalid.structuredContent is null && !File.Exists(file),
+            "Dock rejects unknown fields and invalid values");
+        var read = await DockPreferences.SubmitAsync(
+            JsonSerializer.SerializeToElement(new { id = Guid.NewGuid(), patch = (object?)null }), file, stop);
+        Check(read.structuredContent?.GetProperty("state").GetProperty("ambientGlow").GetInt32() == 35 && File.Exists(file),
+            "Dock initializes a missing preferences file with defaults through MCP");
+        var saved = await Patch(new { ambientGlow = 70, rosterSlots = new { w = false } });
+        Check(saved.structuredContent?.GetProperty("state").GetProperty("ambientGlow").GetInt32() == 70 &&
+            File.Exists(file), "Dock writes through the packaged MCP server");
+        var themeSave = Patch(new { theme = "crystal" });
+        while (!themeSave.IsCompleted)
+        {
+            using var state = JsonDocument.Parse(await File.ReadAllTextAsync(file, stop));
+            if (state.RootElement.TryGetProperty("hostAppearanceRequest", out var request))
+            {
+                var response = new { requestId = request.GetProperty("id").GetString(), status = "applied" };
+                await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(file)!, "host-appearance.json"),
+                    JsonSerializer.Serialize(response), stop);
+                break;
+            }
+            await Task.Delay(30, stop);
+        }
+        var themed = await themeSave;
+        Check(themed.structuredContent?.GetProperty("hostAppearance").GetString() == "applied" &&
+            themed.structuredContent.Value.GetProperty("state").GetProperty("ambientGlow").GetInt32() == 70,
+            "Dock accepts appearance acknowledgment and preserves previous settings");
+
+        string lockPath = file + ".lock";
+        Directory.CreateDirectory(lockPath);
+        var delayed = Patch(new { theme = "obsidian" });
+        try { await Task.Delay(TimeSpan.FromSeconds(7), stop); }
+        finally { Directory.Delete(lockPath); }
+        var appearanceUnavailable = await delayed;
+        Check(appearanceUnavailable.structuredContent?.GetProperty("state").GetProperty("theme").GetString() == "obsidian" &&
+            appearanceUnavailable.structuredContent?.GetProperty("hostAppearance").GetString() == "unavailable",
+            "Dock reports a local save after lock contention and a missing appearance acknowledgment");
+
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var interrupted = Patch(new { theme = "warm" }, stopping.Token);
+        while (!interrupted.IsCompleted)
+        {
+            using var state = JsonDocument.Parse(await File.ReadAllTextAsync(file, stop));
+            if (state.RootElement.GetProperty("theme").GetString() == "warm") break;
+            await Task.Delay(30, stop);
+        }
+        string packagedNode = Path.Combine(AppContext.BaseDirectory, "marketplace", "plugins", "prism", "runtime", "node.exe");
+        var nodeProcesses = Process.GetProcessesByName("node");
+        try
+        {
+            var child = nodeProcesses.Single(process =>
+            {
+                try { return string.Equals(process.MainModule?.FileName, packagedNode, StringComparison.OrdinalIgnoreCase); }
+                catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
+            });
+            stopping.Cancel();
+            Check((await interrupted).uncertain && child.HasExited,
+                "Dock waits for the saving child to exit on stop and marks a missing result as uncertain");
+        }
+        finally
+        {
+            foreach (var process in nodeProcesses) process.Dispose();
+        }
+        Check((await Patch(new { ambientGlow = 35 })).structuredContent?.GetProperty("state").GetProperty("theme").GetString() == "warm",
+            "Dock can save again and preserves the state committed before interruption");
+    }
     foreach (string file in Directory.GetFiles(AppContext.BaseDirectory, "LaunchTests.*"))
         File.Copy(file, Path.Combine(client, Path.GetFileName(file)));
     File.Copy(Path.Combine(client, "LaunchTests.exe"), exe);
