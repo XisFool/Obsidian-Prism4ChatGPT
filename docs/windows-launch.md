@@ -14,6 +14,18 @@
 
 **现阶段若要一次冷启动就有全部效果，请使用 ChatGPT + Prism。** 安装和升级步骤见[项目首页](../README.md#安装)。添加 Git 仓库作为插件市场不会执行 Windows 打包脚本，源码树也不包含预构建的酒馆和运行时。
 
+## Prism Dock（源码版 preview.18）
+
+从 **ChatGPT + Prism** 启动并进入 Codex 主窗口，点击标题栏右侧的棱镜，或按 **Alt + Shift + P**。在「外观与波纹」调整配色和特效，在「桌宠」快速选角。要看完整动画舞台，请从侧边栏「更多」（部分版本为「探索」）或插件详情页选择「打开酒馆」。插件详情页的设置、启用与关闭入口保持原样。
+
+抽屉默认覆盖聊天右侧。拖动左沿调宽，双击左沿恢复 424 像素。点击图钉后，工作区能保留至少 680 像素且没有冲突面板时才分栏。取消固定后，点击外部可收起。在抽屉内按 Esc 可关闭。宽度和固定状态保存在本机窗口存储中，重启后默认收起。
+
+图标没有安全位置时会隐藏，仍可尝试窗口内快捷键。两种方式都依赖 Prism 已接入且能识别当前 Codex 聊天页。若均不可用，请通过原来的酒馆或插件详情页检查设置。关闭 Prism 效果也会移除抽屉。
+
+若启动时已折叠侧边栏，Prism 可能暂时无法识别模式。展开侧边栏，确认左上角显示 Codex 后即可重新折叠。切换到 ChatGPT Work 时，抽屉和固定分栏会一起收起。
+
+首次从插件详情打开酒馆时，客户端有时会在载入酒馆前报告沙箱超时。Prism 接入后会在识别到该弹窗的首次加载超时时尝试一次「重试」。仍未显示时，可手动重试或从侧边栏打开酒馆。
+
 ## Windows 通知与重复启动
 
 旧版通过执行别名启动时，商店版客户端可能使用 `web\chatgpt-desktop`，而官方入口与桌面通知使用 `web\Codex`。两个浏览器目录分别持有实例锁，恢复同一条本地会话时可能出现写入冲突。
@@ -68,6 +80,7 @@ Prism 依赖[启动阶段的 Electron 参数](https://www.electronjs.org/docs/la
 | [酒馆服务](../plugins/prism/server/index.mjs)和[界面](../plugins/prism/ui/app.mjs) | 在侧栏展示酒馆、保存偏好，并接受用户发起的启用或关闭请求。 |
 | [窗口选择](../windows/WindowsClient.cs)和[宿主启动](../native/LocalHost.cs) | 找到合适的窗口，必要时请求重开。启动器使用本机回环调试连接，需要时再启用。 |
 | [渲染桥](../windows/RendererBridge.cs)和[渲染器](../windows/renderer.mjs) | 将聊天背景、波纹、彩边和桌宠挂到真实页面，持续应用设置。宿主更新后要复查输入框定位和[外观联动](../windows/host-appearance.mjs)。 |
+| [Dock](../windows/dock.mjs)和[偏好通信](../windows/DockPreferences.cs) | 通过现有渲染桥取回受限偏好请求，按需用随包 Node 调用本地 MCP 服务。和酒馆共用[设置控件与保存队列](../plugins/prism/ui/preferences-ui.mjs)。 |
 
 从源码版 `0.2.0-preview.15` 起，仅维护 Windows 发行入口。旧伴随程序、独立 Native 套件和各自的打包脚本可在[退役前的提交](https://github.com/XisFool/Obsidian-Prism4ChatGPT/tree/97ccda4e2d5a36bb1d09bcca6acf0c8117059755)查阅。`native/` 中保留 Windows 仍编译的三个 C# 文件和桌宠渲染组件。旧版酒馆用于兼容性验证，首次没有 Windows 偏好时仍可[迁移旧阵容](../plugins/prism/server/preferences.mjs)，其余设置使用 Windows 默认值。
 
@@ -91,7 +104,7 @@ node --test windows/renderer.test.mjs
 if ($LASTEXITCODE) { throw '渲染测试失败' }
 ```
 
-第一组会先重建旧版酒馆，再核对偏好迁移、并发写入、MCP 握手及资源版本。第二组在隔离的 Chrome 页面检查渲染和两版酒馆。两组应各通过 3 项且没有跳过。不要把测试路径指向已安装的插件缓存。验证完按构建说明清理本次暂存目录及安装包。
+第一组重建旧版酒馆，检查偏好迁移、并发写入、MCP 握手及资源版本。第二组在隔离的 Chrome 页面检查 Dock、聊天渲染和两版酒馆。两组应分别通过 3 项、4 项且没有跳过。保持上述 `PRISM_WINDOWS_PLUGIN` 变量再运行前文的隔离启动测试，可同时检查 Dock 与随包 MCP 服务之间的通信、偏好锁等待和保存期间停止。不要把测试路径指向已安装的插件缓存。验证完按构建说明清理本次暂存目录及安装包。
 
 ### 验证官方图标
 
