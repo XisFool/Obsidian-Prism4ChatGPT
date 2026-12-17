@@ -132,14 +132,14 @@ test('Codex Dock shares settings, respects focus, and restores the workspace', {
     let beat = setInterval(() => api.refresh(snapshot), 500);
     true`);
   await eventually(() => evaluate('!!host()'));
-  await evaluate(`const brand = document.querySelector('#app-shell-sidebar .sr-only');
-    const logo = document.querySelector('#app-shell-sidebar svg');
-    logo.setAttribute('viewBox','0 0 123.983911 18');
-    brand.textContent='ChatGPT Work'; api.refresh(snapshot); true`);
-  await eventually(() => evaluate('!host()'));
-  assert.equal(await evaluate('key()'), true);
-  await evaluate(`logo.setAttribute('viewBox','0 0 322 80'); brand.textContent='Codex'; api.refresh(snapshot); true`);
-  await eventually(() => evaluate('!!host()'));
+  await evaluate(`const brand = document.querySelector('#app-shell-sidebar .sr-only'); true`);
+  for (const name of ['ChatGPT', 'ChatGPT 工作']) {
+    await evaluate(`brand.textContent=${JSON.stringify(name)}; api.refresh(snapshot); true`);
+    await eventually(() => evaluate('!host()'));
+    assert.equal(await evaluate('key()'), true);
+    await evaluate(`brand.textContent='Codex'; api.refresh(snapshot); true`);
+    await eventually(() => evaluate('!!host()'));
+  }
   await evaluate(`const sidebar = document.querySelector('#app-shell-sidebar'), shell = document.querySelector('#shell');
     shell.dataset.appShellSidebarOpen='false'; sidebar.removeAttribute('id'); api.refresh(snapshot); true`);
   await wait(150);

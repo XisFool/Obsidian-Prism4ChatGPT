@@ -49,15 +49,15 @@ function findComposer(root = document) {
     activeId: `${location.pathname}${location.search}${location.hash}` };
 }
 
-function sidebarMode(shell) {
-  const sidebar = shell.querySelector('#app-shell-sidebar');
-  if (!sidebar) return null;
-  // The switch renders the current brand's accessible name next to its wordmark.
+function isCodex(placement, previous) {
+  const shell = placement?.composer.closest('[data-app-shell-frame]');
+  const sidebar = shell?.querySelector('#app-shell-sidebar');
+  // A collapsed sidebar can unmount. Only reuse Codex for the same editor and route.
+  if (!sidebar) return shell?.dataset.appShellSidebarOpen === 'false' &&
+    placement.editor === previous?.editor && placement.activeId === previous.activeId;
   const wordmark = sidebar.querySelector('button[aria-haspopup="menu"] .sr-only + svg[data-no-autosize]');
   const brand = wordmark?.previousElementSibling.textContent.trim();
-  if (brand) return brand === 'Codex' ? 'codex' : 'other';
-  if (sidebar.querySelector('svg[data-no-autosize][viewBox="0 0 322 80"]')) return 'codex';
-  return 'other';
+  return brand ? brand === 'Codex' : !!sidebar.querySelector('svg[data-no-autosize][viewBox="0 0 322 80"]');
 }
 
 function findSurface(placement) {
@@ -239,19 +239,11 @@ export function mount() {
     updateRim(floatingPlacement ?? (covered ? null : placement), preferences);
     background.update(covered ? null : findSurface(placement), placement, preferences);
     const composer = placement?.composer;
-    const shell = composer?.closest('[data-app-shell-frame]');
-    const mode = sidebarMode(shell ?? document);
-    if (mode === 'codex' && placement) confirmedCodex = placement;
-    else if (mode === 'other' || (placement && (placement.editor !== confirmedCodex?.editor ||
-      placement.activeId !== confirmedCodex?.activeId))) confirmedCodex = null;
-    // The native sidebar can unmount after collapsing. Keep the confirmation for its current editor and route.
-    const codexMode = mode === 'codex' || (!mode && shell?.dataset.appShellSidebarOpen === 'false' &&
-      Boolean(confirmedCodex));
+    confirmedCodex = isCodex(placement, confirmedCodex) ? placement : null;
     const dialogs = [...document.querySelectorAll(hostDialogs)].filter(visible);
     if (dialogs.length === 1) recoverTavern(dialogs[0], views, tavernAttempts);
-    const codex = !covered && !dialogs.length &&
-      codexMode &&
-      composer?.matches('[data-codex-composer-root]:not([data-dot-composer="true"])') &&
+    const codex = confirmedCodex && !covered && !dialogs.length &&
+      composer.matches('[data-codex-composer-root]:not([data-dot-composer="true"])') &&
       composer.closest('[data-app-shell-main-pane]') && composer.closest('[data-app-shell-workspace]') &&
       !composer.closest('[data-chatgpt-composer]');
     if (!dockFailed && (codex || dock)) {
