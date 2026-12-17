@@ -69,7 +69,8 @@ function findSurface(placement) {
   for (let parent = anchor.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
     const rect = parent.getBoundingClientRect();
     if (rect.width < 300 || rect.height < innerHeight * 0.55) continue;
-    if (parent.matches('main, [role="main"], [data-conversation-content]') ||
+    // A thread can contain an inline status aside, such as the Windows setup notice.
+    if (parent.matches('.thread-scroll-container, main, [role="main"], [data-conversation-content]') ||
         (parent.clientHeight >= innerHeight * 0.72 && !parent.querySelector('nav, aside, [role="navigation"]')))
       return parent;
   }

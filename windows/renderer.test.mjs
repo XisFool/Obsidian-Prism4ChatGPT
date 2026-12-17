@@ -707,6 +707,7 @@ test('isolated renderer paints behind native content and cleans up on each mount
       <div id="thread-page"><div data-codex-history-swipe-page data-app-shell-main-surface><section class="thread-scroll-container">
         <div id="transcript"><div data-thread-user-message-navigation-content>测试会话</div></div>
         <div id="footer-paint"><div data-thread-scroll-footer><div data-thread-composer-backdrop>
+          <aside role="status" style="background:rgb(25,25,25)">Windows 设置未完成</aside>
           <div data-composer-placement="thread"><div class="ComposerLayoutBody_fixture">
             <div class="ProseMirror" contenteditable="true"></div>
           </div></div>
@@ -744,6 +745,7 @@ test('isolated renderer paints behind native content and cleans up on each mount
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint')).backgroundColor`), 'rgba(0, 0, 0, 0)');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::before').backgroundImage`), 'none');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#footer-paint'), '::after').backgroundColor`), 'rgba(0, 0, 0, 0)');
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('aside[role="status"]')).backgroundColor`), 'rgb(25, 25, 25)');
   assert.equal(await evaluate(`getComputedStyle(${layer}.firstElementChild).opacity`), '0.35');
   const duringReply = await evaluate(`new Promise(resolve => {
     const scroller = document.querySelector('.thread-scroll-container');
