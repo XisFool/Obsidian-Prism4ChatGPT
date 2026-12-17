@@ -74,7 +74,7 @@
 ### 安装前检查
 
 - Windows 11 x64。
-- 已安装微软商店版 ChatGPT x64（包族 `OpenAI.Codex_2p2nqsd0c76g0`），建议在 Codex 模式使用。ChatGPT 模式仅验证了输入框彩边，Work 模式尚未验证。
+- 已安装微软商店版 ChatGPT x64（包族 `OpenAI.Codex_2p2nqsd0c76g0`）。建议在 Codex 模式下完成首次设置。
 - 需要确认时可在 PowerShell 运行 `Get-AppxPackage -Name OpenAI.Codex | Select-Object Version, Architecture, InstallLocation`。
 
 ### 安装步骤
@@ -92,6 +92,16 @@
 1. 打开 **ChatGPT + Prism**，或在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**（见下文）。
 2. 在 Codex 侧边栏的「更多」（部分版本为「探索」）或插件详情页选择 **打开酒馆**。
 3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，酒馆会显示保存状态。
+
+### Prism 抽屉（源码版 preview.18）
+
+本页提供的 **preview.16** 安装包使用酒馆调整设置。抽屉随尚未发布的 **preview.18** 提供，可通过[从源码构建](#从源码构建)试用。
+
+从 **ChatGPT + Prism** 启动，在 **Codex** 主聊天页点击右上角棱镜，或按 **Alt + Shift + P**。在「外观与波纹」调整配色和光效，在「桌宠」快速切换阵容。抽屉和酒馆共用偏好，完整动画舞台仍在酒馆。
+
+拖动抽屉左沿调宽，双击恢复默认宽度。点击图钉可在宽窗口中并排显示聊天和抽屉。窗口变窄或右侧面板展开时，抽屉会覆盖聊天区。在抽屉内按 **Esc** 收起。若启动时侧栏已折叠且没有棱镜，先展开侧栏确认当前模式。
+
+切换到 **ChatGPT** 模式后，抽屉和快捷键停用，背景、波纹和桌宠仍按偏好显示。此版本还修复了「Windows 设置未完成」等提示出现时聊天区底部的黑条。[查看 Windows 启动说明](./docs/windows-launch.md)
 
 ### 输入框彩边、桌宠反光和消息气泡
 
@@ -151,6 +161,6 @@
 
 ## 兼容性与许可
 
-本版面向 Windows 11 x64 的微软商店版 ChatGPT。输入框彩边、桌宠和气泡曾在 `26.1209.2770.0` 的 Codex 模式用源码构建验证。此前预览版也在 `26.1201.5006.0` 和 `26.1123.13983.0` 核对过启动器和聊天效果。在 `26.1209.4107.0` 上验证了 Codex 和 ChatGPT 模式中新会话与已有会话的输入框彩边。ChatGPT 模式的其他效果和 Work 模式尚未验证。
+本版面向 Windows 11 x64 的微软商店版 ChatGPT。输入框彩边、桌宠和气泡曾在 `26.1209.2770.0` 的 Codex 模式用源码构建验证。此前预览版也在 `26.1201.5006.0` 和 `26.1123.13983.0` 核对过启动器和聊天效果。在 `26.1209.4107.0` 上验证了 Codex 和 ChatGPT 模式中新会话与已有会话的输入框彩边。在 `26.1212.2500.0` 的隔离副本中验证了源码版 preview.18 的 Codex 抽屉和 ChatGPT 聊天区底部的波纹。在 `26.1212.4238.0` 的隔离副本中安装 preview.18 后，确认显示「Windows 设置未完成」提示时，ChatGPT 的背景和点击波纹仍可覆盖聊天区底部。
 
 本项目基于 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 和 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，以 GPL-3.0-only 分发。版权、上游署名与第三方许可见 [LICENSE](./LICENSE)、[NOTICE](./NOTICE) 和 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
