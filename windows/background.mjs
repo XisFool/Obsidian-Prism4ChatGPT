@@ -152,11 +152,12 @@ export function createBackground() {
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   const events = new AbortController();
   const { signal } = events;
-  let surface, placement, state, canvas, field, waves, horizonCanvas, horizon, palette, paint, pointerState;
+  let surface, placement, state, canvas, field, waves, horizonCanvas, horizon, palette, pointerState;
   let topBands = new Map();
   let threadFooter;
   let columns = 0, rows = 0, density = 0, frame = 0, lastFrame = 0, waveUntil = 0, lastInput = -Infinity, lastSkim = -Infinity;
   let force2d = false, horizon2d = false, quiet, sleepDirty = false, fixed = false, paletteKey = '';
+  let canvasSize;
   let composingInput, lastPointer;
 
   function isDark() {
@@ -297,27 +298,26 @@ export function createBackground() {
       ? (dark ? 'obsidian' : 'crystal')
       : state.theme;
     const theme = themes[resolvedTheme];
-    const nextPaint = dark ? theme.dark : theme.light;
+    const paint = dark ? theme.dark : theme.light;
     const themed = state.theme !== 'host';
-    updateTopBand(themed ? nextPaint.base : null, box);
+    updateTopBand(themed ? paint.base : null, box);
     updateThreadFooter(themed);
     const card = placement?.layout.getBoundingClientRect();
     const x = Math.round(card ? card.left + card.width / 2 - box.left : box.width / 2);
     const height = Math.round(Math.min(box.height * 0.32, Math.max(140, card ? box.bottom - card.top + 65 : 190)));
     const range = dark ? darkGlowScales[state.darkGlowRange] : 1;
-    const [horizonColor, edge] = nextPaint.glow;
+    const [horizonColor, edge] = paint.glow;
     glow.style.opacity = state.ambientGlow / 100;
     glow.style.background = `radial-gradient(ellipse ${27 * range}% ${height}px at ${x}px 106%, ${edge}, transparent), radial-gradient(ellipse ${61 * range}% ${height}px at ${x}px 102%, ${horizonColor}, transparent)`;
 
     const geometryChanged = columns !== nextColumns || rows !== nextRows || density !== nextDensity;
-    const paintChanged = paint !== nextPaint || (state.theme === 'host') !== (paletteKey.startsWith('host:'));
-    const appearanceChanged = quiet !== nextQuiet || paintChanged;
+    const motionChanged = quiet !== nextQuiet;
     const spectrum = state.accentTone === 'follow' ? theme.spectrum : state.accentTone;
     const params = strengthParams[state.rippleStrength] ?? strengthParams.medium;
     const nextPaletteKey = [
       state.theme === 'host' ? 'host' : 'themed',
       dark,
-      nextPaint.base,
+      paint.base,
       spectrum,
       state.ambientGlow,
       state.rippleStrength,
@@ -328,11 +328,12 @@ export function createBackground() {
     rows = nextRows;
     density = nextDensity;
     quiet = nextQuiet;
+    const hadPointer = Boolean(pointerState);
     if (quiet || !state.pointerAura || state.rippleTrigger === 'typing') clearPointer();
-    if (appearanceChanged || nextPaletteKey !== paletteKey) {
+    const paletteChanged = motionChanged || nextPaletteKey !== paletteKey;
+    if (paletteChanged) {
       style.textContent = baseStyle + (themed && state.ambientGlow > 0
         ? bubbleCss(dark, theme.spectrum, spectrum, quiet) : '');
-      paint = nextPaint;
       paletteKey = nextPaletteKey;
       layer.style.backgroundColor = state.theme === 'host' ? 'transparent' : paint.base;
       const spectrumCode = ripple.resolveHorizonSpectrumCode(spectrum);
@@ -354,12 +355,20 @@ export function createBackground() {
         aura: pointerState ?? null,
       };
     }
-    if (!field || geometryChanged || appearanceChanged || sleepDirty) {
+    // The preview, file notification and acknowledgment can describe the same
+    // frame. Layout above still follows the host, even when neither canvas changes.
+    const horizonDpr = ripple.resolveHorizonDpr(devicePixelRatio, 0.72, document);
+    const size = [box.width, box.height, horizonDpr].join(':');
+    if (field && horizon && !sleepDirty && !geometryChanged && !paletteChanged &&
+        !hadPointer && !frame && !lastFrame && size === canvasSize) return;
+    canvasSize = size;
+    // A new palette is draw data. Keep the existing GPU resources and live waves.
+    if (!field || geometryChanged || motionChanged || sleepDirty) {
       sleepDirty = false;
       newField();
     }
     if (!horizon) newHorizon();
-    horizon.resize(box.width, box.height, ripple.resolveHorizonDpr(devicePixelRatio, 0.72, document));
+    horizon.resize(box.width, box.height, horizonDpr);
     const now = performance.now();
     const still = !lastFrame;
     field.invalidate();
@@ -510,7 +519,6 @@ export function createBackground() {
     disposeField();
     disposeHorizon();
     clearPointer();
-    paint = null;
     paletteKey = '';
     layer.remove();
     style.remove();

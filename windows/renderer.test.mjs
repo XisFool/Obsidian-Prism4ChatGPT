@@ -469,18 +469,24 @@ test('isolated renderer paints behind native content and cleans up on each mount
     ['light', 'warm', 'rgb(248, 240, 232)'], ['light', 'obsidian', 'rgb(244, 243, 247)'],
     ['light', 'host', 'rgba(0, 0, 0, 0)'], ['light', 'crystal', 'rgb(244, 247, 251)'],
   ];
-  for (const [scheme, theme, base] of paints) {
+  for (const [index, [scheme, theme, base]] of paints.entries()) {
     await evaluate(`globalThis.prismPreviousCanvas = ${glyphCanvas};
       globalThis.prismPreviousHorizonDraws = prismHorizonDraws;
       document.documentElement.classList.toggle('dark', '${scheme}' === 'dark');
       document.documentElement.dataset.theme = '${scheme}';
       PrismWindowsBundle.mount().refresh(${JSON.stringify({ ...state, theme, desktopPets: false })});`);
     await eventually(() => evaluate(`getComputedStyle(${layer}).backgroundColor === '${base}' &&
-      ${glyphCanvas} !== globalThis.prismPreviousCanvas`));
+      (!prismHorizonGl || prismHorizonDraws > prismPreviousHorizonDraws)`));
+    // Only the first update changes the motion setting. Palette changes reuse the field.
+    assert.equal(await evaluate(`${glyphCanvas} === globalThis.prismPreviousCanvas`), index !== 0);
     assert.equal(await evaluate(`${horizon} === prismTestHorizon &&
       (!prismHorizonGl || (!prismHorizonGl.isContextLost() && prismHorizonDraws > prismPreviousHorizonDraws))`), true);
     assert.deepEqual(await evaluate(card), original);
   }
+  const idleDraws = await evaluate('prismHorizonDraws');
+  await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({ ...state, theme: 'crystal', desktopPets: false })});
+    new Promise(resolve => requestAnimationFrame(() => resolve(true)))`);
+  assert.equal(await evaluate('prismHorizonDraws'), idleDraws);
   await evaluate(`delete document.documentElement.dataset.theme; document.documentElement.classList.add('dark'); true;`);
   async function paintBackground(options) {
     await evaluate(`PrismWindowsBundle.mount().refresh(${JSON.stringify({
