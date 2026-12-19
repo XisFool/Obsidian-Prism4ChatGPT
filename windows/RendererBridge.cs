@@ -22,8 +22,8 @@ internal static class RendererBridge
         var activeStop = startup.Token;
         var appearance = new HostAppearance(preferences);
         using var requestStop = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        var requests = new DockPreferences.Requests(
-            (request, token) => DockPreferences.SubmitAsync(request, preferences, token), requestStop.Token);
+        await using var dock = new DockPreferences(preferences);
+        var requests = new DockPreferences.Requests(dock.SubmitAsync, requestStop.Token);
 
         bool Verified() => !host.Exited && host.VerifyProcess() && TcpListenerOwner.IsLoopbackOnly(port, host.Pid);
 
@@ -31,6 +31,7 @@ internal static class RendererBridge
         {
             while (!activeStop.IsCancellationRequested && Verified())
             {
+                if (requests.Completion.IsCompleted) await dock.CloseIfIdleAsync();
                 using var socket = new ClientWebSocket();
                 socket.Options.Proxy = null;
                 try
@@ -64,6 +65,7 @@ internal static class RendererBridge
                                 // itself waits for ApplyAsync below to acknowledge the requested mode.
                                 var completed = requests.FindReply(target, requestId);
                                 var reply = completed is not null ? await completed : null;
+                                if (requests.Completion.IsCompleted) await dock.CloseIfIdleAsync();
                                 var snapshot = ReadSnapshot(preferences);
                                 string exchange = $"api.dockRequest?.({JsonSerializer.Serialize(reply)}) ?? true";
                                 var refreshed = await page.EvaluateAsync($"({AppPage}) && ((api) => api?.refresh({JsonSerializer.Serialize(snapshot)}) === true && ({exchange}))({Root})", activeStop);

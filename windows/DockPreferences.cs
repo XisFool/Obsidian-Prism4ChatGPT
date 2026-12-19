@@ -4,8 +4,12 @@ using System.Text.Json;
 
 // The page can only read preferences or submit a settings patch. The packaged MCP server owns validation,
 // locking, migration and host appearance requests, just as it does for the Tavern.
-internal static class DockPreferences
+internal sealed class DockPreferences(string preferences) : IAsyncDisposable
 {
+    private Process? server;
+    private int nextId;
+    private readonly Stopwatch idle = new();
+
     internal sealed record Reply(string id, JsonElement? structuredContent = null, bool uncertain = false);
 
     internal sealed class Requests(Func<JsonElement, CancellationToken, Task<Reply>> submit, CancellationToken stop)
@@ -30,7 +34,8 @@ internal static class DockPreferences
         }
     }
 
-    internal static async Task<Reply> SubmitAsync(JsonElement request, string preferences, CancellationToken stop)
+    // Requests serializes calls. Keep the initialized MCP connection for a burst of edits.
+    internal async Task<Reply> SubmitAsync(JsonElement request, CancellationToken stop)
     {
         string? id = CdpTransport.GetString(request, "id");
         if (id is null || !Guid.TryParseExact(id, "D", out _) || request.GetRawText().Length > 2048 ||
@@ -52,33 +57,19 @@ internal static class DockPreferences
             if (fields.ContainsKey("theme")) fields["syncHostAppearance"] = JsonSerializer.SerializeToElement(true);
         }
 
-        string plugin = Path.Combine(AppContext.BaseDirectory, "marketplace", "plugins", "prism");
-        var info = new ProcessStartInfo(Path.Combine(plugin, "runtime", "node.exe"))
-        {
-            WorkingDirectory = plugin,
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8,
-        };
-        info.ArgumentList.Add(Path.Combine(plugin, "dist", "server.cjs"));
-        info.Environment["LOCALAPPDATA"] = Path.GetDirectoryName(Path.GetDirectoryName(preferences))!;
-        info.Environment.Remove("NODE_OPTIONS");
-        info.Environment.Remove("NODE_PATH");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
         // The save may spend about 12 seconds acquiring the file lock and writing before
         // the independently reported host appearance result is available (up to 6.5 seconds).
         timeout.CancelAfter(TimeSpan.FromSeconds(22));
         var token = timeout.Token;
-        using var child = new Process { StartInfo = info };
-        bool started = false;
         bool writeMayHaveStarted = false;
-        bool replied = false;
+        bool reusable = false;
         try
         {
             token.ThrowIfCancellationRequested();
-            started = child.Start();
-            if (!started) return new Reply(id);
-            _ = child.StandardError.BaseStream.CopyToAsync(Stream.Null, token);
+            if (server?.HasExited == true) await DisposeAsync();
+            bool initialize = server is null;
+            var child = server ??= StartServer();
             var input = child.StandardInput;
             async Task Send(object message) => await input.WriteLineAsync(JsonSerializer.Serialize(message).AsMemory(), token);
             async Task<JsonElement> Receive(int expected)
@@ -91,16 +82,21 @@ internal static class DockPreferences
                     throw new IOException();
                 return result.Clone();
             }
-            await Send(new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new {
-                protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = "PrismDock", version = "1" }
-            } });
-            await Receive(1);
-            await Send(new { jsonrpc = "2.0", method = "notifications/initialized" });
+            if (initialize)
+            {
+                _ = child.StandardError.BaseStream.CopyToAsync(Stream.Null);
+                await Send(new { jsonrpc = "2.0", id = ++nextId, method = "initialize", @params = new {
+                    protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = "PrismDock", version = "1" }
+                } });
+                await Receive(nextId);
+                await Send(new { jsonrpc = "2.0", method = "notifications/initialized" });
+            }
             writeMayHaveStarted = !read;
-            await Send(new { jsonrpc = "2.0", id = 2, method = "tools/call",
+            await Send(new { jsonrpc = "2.0", id = ++nextId, method = "tools/call",
                 @params = new { name = read ? "read_prism_preferences" : "save_prism_preferences", arguments = fields } });
-            var saved = await Receive(2);
-            replied = true;
+            var saved = await Receive(nextId);
+            reusable = true;
+            idle.Restart();
             if (saved.TryGetProperty("isError", out var error) && error.ValueKind == JsonValueKind.True)
                 return new Reply(id, uncertain: !read && saved.TryGetProperty("structuredContent", out var failure) &&
                     failure.ValueKind == JsonValueKind.Object && CdpTransport.GetString(failure, "reason") == "write-failed");
@@ -115,18 +111,41 @@ internal static class DockPreferences
         }
         finally
         {
-            if (started) await StopChildAsync(child, replied, stop);
+            if (!reusable) await CloseAsync(false);
         }
         return new Reply(id, uncertain: writeMayHaveStarted);
     }
 
-    private static async Task StopChildAsync(Process child, bool replied, CancellationToken stop)
+    private Process StartServer()
     {
-        if (child.HasExited) return;
-        if (replied && !stop.IsCancellationRequested)
+        string plugin = Path.Combine(AppContext.BaseDirectory, "marketplace", "plugins", "prism");
+        var info = new ProcessStartInfo(Path.Combine(plugin, "runtime", "node.exe"))
         {
-            using var graceful = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            graceful.CancelAfter(TimeSpan.FromSeconds(1));
+            WorkingDirectory = plugin,
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8,
+        };
+        info.ArgumentList.Add(Path.Combine(plugin, "dist", "server.cjs"));
+        info.Environment["LOCALAPPDATA"] = Path.GetDirectoryName(Path.GetDirectoryName(preferences))!;
+        info.Environment.Remove("NODE_OPTIONS");
+        info.Environment.Remove("NODE_PATH");
+        return Process.Start(info) ?? throw new IOException();
+    }
+
+    internal ValueTask CloseIfIdleAsync() => idle.Elapsed >= TimeSpan.FromSeconds(30) ? CloseAsync(true) : default;
+
+    public ValueTask DisposeAsync() => CloseAsync(true);
+
+    private async ValueTask CloseAsync(bool replied)
+    {
+        using var child = server;
+        server = null;
+        idle.Reset();
+        if (child is null || child.HasExited) return;
+        if (replied)
+        {
+            using var graceful = new CancellationTokenSource(TimeSpan.FromSeconds(1));
             try
             {
                 child.StandardInput.Close();

@@ -77,17 +77,27 @@ try
     if (Environment.GetEnvironmentVariable("PRISM_WINDOWS_PLUGIN") is { Length: > 0 })
     {
         string file = Path.Combine(root.FullName, "PrismChatGPTWindows", "preferences.json");
-        Task<DockPreferences.Reply> Patch(object patch, CancellationToken? cancellation = null) => DockPreferences.SubmitAsync(
-            JsonSerializer.SerializeToElement(new { id = Guid.NewGuid(), patch }), file, cancellation ?? stop);
+        await using var dock = new DockPreferences(file);
+        Task<DockPreferences.Reply> Patch(object patch, CancellationToken? cancellation = null) => dock.SubmitAsync(
+            JsonSerializer.SerializeToElement(new { id = Guid.NewGuid(), patch }), cancellation ?? stop);
         var blocked = await Patch(new { command = "enable_prism" });
         var invalid = await Patch(new { ambientGlow = 12 });
         Check(blocked.structuredContent is null && invalid.structuredContent is null && !File.Exists(file),
             "Dock rejects unknown fields and invalid values");
-        var read = await DockPreferences.SubmitAsync(
-            JsonSerializer.SerializeToElement(new { id = Guid.NewGuid(), patch = (object?)null }), file, stop);
+        var read = await dock.SubmitAsync(
+            JsonSerializer.SerializeToElement(new { id = Guid.NewGuid(), patch = (object?)null }), stop);
         Check(read.structuredContent?.GetProperty("state").GetProperty("ambientGlow").GetInt32() == 35 && File.Exists(file),
             "Dock initializes a missing preferences file with defaults through MCP");
+        string packagedNode = Path.Combine(AppContext.BaseDirectory, "marketplace", "plugins", "prism", "runtime", "node.exe");
+        var nodes = Process.GetProcessesByName("node");
+        using var session = nodes.Single(process =>
+        {
+            try { return string.Equals(process.MainModule?.FileName, packagedNode, StringComparison.OrdinalIgnoreCase); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
+        });
+        foreach (var node in nodes) if (node != session) node.Dispose();
         var saved = await Patch(new { ambientGlow = 70, rosterSlots = new { w = false } });
+        Check(!session.HasExited, "Dock reuses the initialized MCP server between edits");
         Check(saved.structuredContent?.GetProperty("state").GetProperty("ambientGlow").GetInt32() == 70 &&
             File.Exists(file), "Dock writes through the packaged MCP server");
         var themeSave = Patch(new { theme = "crystal" });
@@ -126,23 +136,9 @@ try
             if (state.RootElement.GetProperty("theme").GetString() == "warm") break;
             await Task.Delay(30, stop);
         }
-        string packagedNode = Path.Combine(AppContext.BaseDirectory, "marketplace", "plugins", "prism", "runtime", "node.exe");
-        var nodeProcesses = Process.GetProcessesByName("node");
-        try
-        {
-            var child = nodeProcesses.Single(process =>
-            {
-                try { return string.Equals(process.MainModule?.FileName, packagedNode, StringComparison.OrdinalIgnoreCase); }
-                catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
-            });
-            stopping.Cancel();
-            Check((await interrupted).uncertain && child.HasExited,
-                "Dock waits for the saving child to exit on stop and marks a missing result as uncertain");
-        }
-        finally
-        {
-            foreach (var process in nodeProcesses) process.Dispose();
-        }
+        stopping.Cancel();
+        Check((await interrupted).uncertain && session.HasExited,
+            "Dock waits for the saving child to exit on stop and marks a missing result as uncertain");
         Check((await Patch(new { ambientGlow = 35 })).structuredContent?.GetProperty("state").GetProperty("theme").GetString() == "warm",
             "Dock can save again and preserves the state committed before interruption");
     }
