@@ -3,9 +3,7 @@ import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import lock from 'proper-lockfile';
-import { applyPreferencePatch, defaults, validateSnapshot, windowsDefaults, validateWindowsSnapshot } from '../../../shared/settings.cjs';
-
-const hostModes = { obsidian: 'dark', warm: 'dark', crystal: 'light', alabaster: 'light', host: 'restore' };
+import { applyPreferencePatch, defaults, hostModes, validateSnapshot, windowsDefaults, validateWindowsSnapshot } from '../../../shared/settings.cjs';
 
 function pendingAppearanceRequest(value) {
   if (!value || typeof value.id !== 'string' || !['dark', 'light', 'restore'].includes(value.mode) ||

@@ -529,6 +529,7 @@ export function createBackground() {
   }
 
   return {
+    isDark,
     update(next, nextPlacement, preferences) {
       state = preferences;
       if (!state.backgroundRipples) next = null;

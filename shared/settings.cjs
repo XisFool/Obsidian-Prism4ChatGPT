@@ -2,6 +2,7 @@ const actors = require('../vendor/prism/dual-mascot-rig.js');
 
 const themes = ['auto', 'obsidian', 'warm', 'crystal', 'alabaster'];
 const windowsThemes = ['auto', 'host', 'obsidian', 'warm', 'crystal', 'alabaster'];
+const hostModes = { obsidian: 'dark', warm: 'dark', crystal: 'light', alabaster: 'light', host: 'restore' };
 const ambientGlowLevels = [0, 35, 70, 100];
 const darkGlowRanges = ['narrow', 'standard', 'wide'];
 const darkAuraStyles = ['prism', 'neon'];
@@ -110,6 +111,6 @@ function applyPreferencePatch(state, patch) {
 }
 
 module.exports = {
-  defaults, themes, windowsThemes, validateSnapshot, applyPreferencePatch, windowsDefaults, validateWindowsSnapshot, focusScenePreset,
+  defaults, themes, windowsThemes, hostModes, validateSnapshot, applyPreferencePatch, windowsDefaults, validateWindowsSnapshot, focusScenePreset,
   ambientGlowLevels, darkGlowRanges, darkAuraStyles, accentTones, rippleStrengths, rippleTriggers, targetFpsOptions,
 };

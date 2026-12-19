@@ -2,7 +2,7 @@ import { createPets } from '../native/suite-pets.mjs';
 import { createBackground } from './background.mjs';
 import { hostAppearance } from './host-appearance.mjs';
 import { createDock } from './dock.mjs';
-import { windowsDefaults, validateWindowsSnapshot } from '../shared/settings.cjs';
+import { hostModes, windowsDefaults, validateWindowsSnapshot } from '../shared/settings.cjs';
 
 const instanceKey = '__prismChatGptWindows';
 const tavernView = 'webview[title="打开酒馆"]';
@@ -216,12 +216,29 @@ export function mount() {
   const { signal } = events;
   const updateRim = createComposerRim(signal, pets.setRimLight);
   let preferences = windowsDefaults;
+  let paintedTheme = preferences.theme, appearanceId, waitingForMode, modeTimer;
   let dock, snapshot = null, dockFailed = false;
   let confirmedCodex;
   let disposed = false, frame = 0, lease;
   let taverns = [];
   const tavernAttempts = new WeakMap();
   const tavernResize = new ResizeObserver(schedule);
+
+  function displayPreferences() {
+    const mode = background.isDark() ? 'dark' : 'light';
+    const preview = dock?.previewTheme;
+    if (waitingForMode === mode) {
+      clearTimeout(modeTimer);
+      waitingForMode = null;
+    }
+    // Never put a light background behind light host text (or vice versa).
+    // Keep the previous palette while the native appearance change is in flight.
+    if (preview && (!hostModes[preview] || hostModes[preview] === 'restore' || hostModes[preview] === mode))
+      paintedTheme = preview;
+    // An older save can arrive while the latest preview needs the other mode.
+    else if (!waitingForMode && (!preview || preview === preferences.theme)) paintedTheme = preferences.theme;
+    return paintedTheme === preferences.theme ? preferences : { ...preferences, theme: paintedTheme };
+  }
 
   function reconcile() {
     frame = 0;
@@ -237,8 +254,9 @@ export function mount() {
       taverns = views;
     }
     const covered = taverns.some(coversWorkspace);
-    updateRim(floatingPlacement ?? (covered ? null : placement), preferences);
-    background.update(covered ? null : findSurface(placement), placement, preferences);
+    const display = displayPreferences();
+    updateRim(floatingPlacement ?? (covered ? null : placement), display);
+    background.update(covered ? null : findSurface(placement), placement, display);
     const composer = placement?.composer;
     confirmedCodex = isCodex(placement, confirmedCodex) ? placement : null;
     const dialogs = [...document.querySelectorAll(hostDialogs)].filter(visible);
@@ -278,6 +296,7 @@ export function mount() {
     if (disposed) return;
     disposed = true;
     clearTimeout(lease);
+    clearTimeout(modeTimer);
     cancelAnimationFrame(frame);
     events.abort();
     observer.disconnect();
@@ -290,11 +309,35 @@ export function mount() {
 
   const api = {
     dockRequest: reply => dock?.exchange(reply) ?? null,
-    hostAppearance: mode => disposed ? null : hostAppearance(mode),
+    async hostAppearance(mode) {
+      if (disposed) return null;
+      const id = appearanceId;
+      const result = await hostAppearance(mode);
+      if (waitingForMode && id === appearanceId && (!result || (mode && result !== mode))) {
+        clearTimeout(modeTimer);
+        waitingForMode = null;
+        schedule();
+      }
+      return result;
+    },
     refresh(value) {
       if (disposed) return false;
       snapshot = validateWindowsSnapshot(value);
-      if (snapshot) preferences = snapshot;
+      if (snapshot) {
+        preferences = snapshot;
+        const request = value.hostAppearanceRequest;
+        if (request?.id !== appearanceId) {
+          appearanceId = request?.id;
+          clearTimeout(modeTimer);
+          waitingForMode = null;
+          if (request?.expiresAt > Date.now() && request.mode === hostModes[snapshot.theme] &&
+              (request.mode === 'dark' || request.mode === 'light')) {
+            waitingForMode = request.mode;
+            // A successful settings write can precede the host's DOM change.
+            modeTimer = setTimeout(() => { waitingForMode = null; schedule(); }, request.expiresAt - Date.now());
+          }
+        }
+      }
       clearTimeout(lease);
       lease = setTimeout(dispose, 6500);
       schedule();

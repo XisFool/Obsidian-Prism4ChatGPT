@@ -38,7 +38,7 @@ export function createDock(schedule) {
   const host = document.createElement('div');
   host.dataset.prismDock = '';
   const shadow = host.attachShadow({ mode: 'open' });
-  const view = createDockView(shadow);
+  const view = createDockView(shadow, schedule);
   const { root, find } = view;
   const drawer = find('#drawer'), trigger = find('#trigger'), pin = find('#pin'), grip = find('#resize');
   let saved;
@@ -184,6 +184,7 @@ export function createDock(schedule) {
       position();
     },
     exchange: view.exchange,
+    get previewTheme() { return view.previewTheme; },
     dispose() {
       const restoreTo = focusToRestore();
       priorFocus = null;

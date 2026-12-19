@@ -3,7 +3,7 @@ import tavernCss from '../plugins/prism/ui/tavern.css';
 import dockCss from './dock.css';
 import actors from '../vendor/prism/dual-mascot-rig.js';
 import { bindAppearance, preferenceQueue } from '../plugins/prism/ui/preferences-ui.mjs';
-import { windowsDefaults, validateWindowsSnapshot } from '../shared/settings.cjs';
+import { windowsDefaults, windowsThemes, validateWindowsSnapshot } from '../shared/settings.cjs';
 
 const prism = `<svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
   <path d="M16 2 30 26 16 30 2 26Z" fill="#9174f7"/>
@@ -16,7 +16,7 @@ const slots = [['c', 'Claude 蟹', 'clawd'], ['k', 'Gemini 猫', 'cat'], ['d', '
   ['w', 'DeepSeek 蓝鲸', 'whale'], ['m', '迷你蟹 × 3']];
 const presets = [['crab', '双宠经典'], ['quad', '四宠同台'], ['quad-minis', '全员上场'], ['off', '全员休息']];
 
-export function createDockView(shadow) {
+export function createDockView(shadow, schedule) {
   const style = document.createElement('style');
   style.textContent = tavernCss.replaceAll(':root', '.dock') + '\n' + dockCss;
   const root = document.createElement('div');
@@ -80,7 +80,7 @@ export function createDockView(shadow) {
   };
   select(tabs[0]);
 
-  let current = windowsDefaults, pending, disposed = false, lastSnapshot;
+  let current = windowsDefaults, pending, disposed = false, lastSnapshot, previewTheme;
   const status = find('footer');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const scheme = matchMedia('(prefers-color-scheme: dark)');
@@ -103,6 +103,11 @@ export function createDockView(shadow) {
   }
   const queue = preferenceQueue({
     windowsEdition: true, validate: validateWindowsSnapshot, render, showPreferenceStatus,
+    onIdle() {
+      if (!previewTheme) return;
+      previewTheme = undefined;
+      schedule();
+    },
     async submit(fields) {
       const result = await submit(fields);
       if (!result?.uncertain) return result;
@@ -111,7 +116,13 @@ export function createDockView(shadow) {
       return { uncertain: true, structuredContent: read?.structuredContent };
     },
   });
-  const appearance = bindAppearance(settings, true, queue.save);
+  const appearance = bindAppearance(settings, true, fields => {
+    if (queue.ready && windowsThemes.includes(fields.theme)) {
+      previewTheme = fields.theme;
+      schedule();
+    }
+    queue.save(fields);
+  });
   const pets = find('#show-pets');
   pets.onchange = () => queue.save({ desktopPets: pets.checked });
   const choices = root.querySelectorAll('[data-slot]');
@@ -172,6 +183,7 @@ export function createDockView(shadow) {
   render(current);
   return {
     root, find, opened,
+    get previewTheme() { return previewTheme; },
     refresh(snapshot) {
       const stamp = JSON.stringify(snapshot);
       if (!snapshot && lastSnapshot && !queue.saving && !pending) {
