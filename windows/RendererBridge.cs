@@ -24,6 +24,8 @@ internal static class RendererBridge
         using var requestStop = CancellationTokenSource.CreateLinkedTokenSource(stop);
         await using var dock = new DockPreferences(preferences);
         var requests = new DockPreferences.Requests(dock.SubmitAsync, requestStop.Token);
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = WatchPreferences(preferences, () => Volatile.Read(ref changed).TrySetResult());
 
         bool Verified() => !host.Exited && host.VerifyProcess() && TcpListenerOwner.IsLoopbackOnly(port, host.Pid);
 
@@ -43,6 +45,7 @@ internal static class RendererBridge
                         connect.CancelAfter(TimeSpan.FromSeconds(2));
                         await socket.ConnectAsync(target, connect.Token);
                         var page = new Page(socket);
+                        await page.ListenForDockAsync(activeStop);
                         var selection = Stopwatch.StartNew();
                         bool selectionChanged = false;
                         string? requestId = null;
@@ -66,6 +69,8 @@ internal static class RendererBridge
                                 var completed = requests.FindReply(target, requestId);
                                 var reply = completed is not null ? await completed : null;
                                 if (requests.Completion.IsCompleted) await dock.CloseIfIdleAsync();
+                                if (changed.Task.IsCompleted)
+                                    Interlocked.Exchange(ref changed, new(TaskCreationOptions.RunContinuationsAsynchronously));
                                 var snapshot = ReadSnapshot(preferences);
                                 string exchange = $"api.dockRequest?.({JsonSerializer.Serialize(reply)}) ?? true";
                                 var refreshed = await page.EvaluateAsync($"({AppPage}) && ((api) => api?.refresh({JsonSerializer.Serialize(snapshot)}) === true && ({exchange}))({Root})", activeStop);
@@ -85,7 +90,14 @@ internal static class RendererBridge
                                     activeStop = stop;
                                 }
                                 if (mounted && snapshot is { } settings) await appearance.ApplyAsync(page, settings, activeStop);
-                                await Task.Delay(500, activeStop);
+                                // Notifications only shorten the heartbeat. Every wake still goes
+                                // through process, page, snapshot and request validation above.
+                                var heartbeat = Task.Delay(500, activeStop);
+                                var pending = requests.Completion;
+                                if (pending.IsCompleted && requests.FindReply(target, requestId) is null)
+                                    await Task.WhenAny(heartbeat, changed.Task, page.Activity);
+                                else
+                                    await Task.WhenAny(heartbeat, changed.Task, page.Activity, pending);
                             }
                         }
                         finally
@@ -111,6 +123,28 @@ internal static class RendererBridge
         {
             requestStop.Cancel();
             await requests.Completion;
+        }
+    }
+
+    private static FileSystemWatcher? WatchPreferences(string filename, Action notify)
+    {
+        FileSystemWatcher? watcher = null;
+        try
+        {
+            var directory = Path.GetDirectoryName(filename)!;
+            Directory.CreateDirectory(directory);
+            watcher = new FileSystemWatcher(directory, Path.GetFileName(filename));
+            watcher.Renamed += (_, _) => notify();
+            watcher.Created += (_, _) => notify();
+            watcher.Changed += (_, _) => notify();
+            watcher.Deleted += (_, _) => notify();
+            watcher.EnableRaisingEvents = true;
+            return watcher;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            watcher?.Dispose();
+            return null;
         }
     }
 

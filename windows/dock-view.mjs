@@ -97,6 +97,8 @@ export function createDockView(shadow) {
         resolve({ uncertain: true });
       }, 30000);
       pending = { id, patch, resolve, timer };
+      // A hint only. The bridge still reads and validates the request on its own.
+      try { globalThis.__prismDockChanged?.(''); } catch { /* heartbeat will pick it up */ }
     });
   }
   const queue = preferenceQueue({

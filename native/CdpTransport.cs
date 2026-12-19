@@ -68,6 +68,24 @@ internal static class CdpTransport
     {
         private readonly byte[] buffer = new byte[8192];
         private int requestId;
+        private Task<ValueWebSocketReceiveResult>? pendingRead;
+        private bool notified;
+
+        public Task ListenForDockAsync(CancellationToken stop) =>
+            RequestAsync("Runtime.addBinding", new { name = "__prismDockChanged" }, stop);
+
+        // File changes and save completion can wake the loop before a socket event.
+        // Keep a single read pending and consume it in the next request. Cancelling
+        // ReceiveAsync on every heartbeat would abort the WebSocket.
+        public Task Activity
+        {
+            get
+            {
+                if (!notified) return pendingRead ??= socket.ReceiveAsync(buffer.AsMemory(), CancellationToken.None).AsTask();
+                notified = false;
+                return Task.CompletedTask;
+            }
+        }
 
         public async Task<JsonElement> EvaluateAsync(string expression, CancellationToken stop = default, bool awaitPromise = false) => Value(await RequestAsync("Runtime.evaluate",
             new { expression, returnByValue = true, silent = true, awaitPromise }, stop));
@@ -103,13 +121,21 @@ internal static class CdpTransport
                 ValueWebSocketReceiveResult part;
                 do
                 {
-                    part = await socket.ReceiveAsync(buffer.AsMemory(), timeout.Token);
+                    if (pendingRead is { } read)
+                    {
+                        part = await read.WaitAsync(timeout.Token);
+                        pendingRead = null;
+                    }
+                    else part = await socket.ReceiveAsync(buffer.AsMemory(), timeout.Token);
                     if (part.MessageType != WebSocketMessageType.Text || message.Length + part.Count > 256 * 1024)
                         throw new IOException("Invalid debugger response.");
                     message.Write(buffer, 0, part.Count);
                 } while (!part.EndOfMessage);
                 using var response = JsonDocument.Parse(message.GetBuffer().AsMemory(0, (int)message.Length));
                 var body = response.RootElement;
+                if (GetString(body, "method") == "Runtime.bindingCalled" &&
+                    body.TryGetProperty("params", out var binding) && GetString(binding, "name") == "__prismDockChanged")
+                    notified = true;
                 if (!body.TryGetProperty("id", out var responseId) || responseId.GetInt32() != id) continue;
                 if (!body.TryGetProperty("result", out var evaluation) || evaluation.TryGetProperty("exceptionDetails", out _))
                     throw new IOException("Renderer evaluation failed.");
