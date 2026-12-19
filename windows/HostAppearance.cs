@@ -24,23 +24,23 @@ internal sealed class HostAppearance(string preferences)
         string? target = restore ? state.OriginalMode : mode;
         if (target is null)
         {
-            Save(new State(RequestId: id, Status: "applied"));
+            await SaveAsync(new State(RequestId: id, Status: "applied"), stop);
             return;
         }
 
         string? current = await ReadOrWriteAsync(page, stop);
         if (current is null)
         {
-            Save(state with { RequestId = id, Status = "failed" });
+            await SaveAsync(state with { RequestId = id, Status = "failed" }, stop);
             return;
         }
 
         if (Expired(expiresAt)) return;
         if (!restore && state.OriginalMode is null)
-            Save(state with { OriginalMode = current });
+            await SaveAsync(state with { OriginalMode = current }, stop);
 
         bool applied = current == target || await ReadOrWriteAsync(page, stop, target) == target;
-        Save(new State(restore && applied ? null : state.OriginalMode, id, applied ? "applied" : "failed"));
+        await SaveAsync(new State(restore && applied ? null : state.OriginalMode, id, applied ? "applied" : "failed"), stop);
     }
 
     private static bool Expired(long expiresAt) => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= expiresAt;
@@ -67,13 +67,26 @@ internal sealed class HostAppearance(string preferences)
         catch (FileNotFoundException) { return new State(); }
     }
 
-    private void Save(State next)
+    private async Task SaveAsync(State next, CancellationToken stop)
     {
         string temp = filename + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temp, JsonSerializer.Serialize(next, Json));
-            File.Move(temp, filename, overwrite: true);
+            // Windows can briefly deny replacement while MCP reads the previous receipt.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temp, filename, overwrite: true);
+                    break;
+                }
+                catch (Exception error) when (error is UnauthorizedAccessException or IOException)
+                {
+                    if (attempt >= 4) throw new IOException("Cannot replace the host appearance receipt.", error);
+                    await Task.Delay(10 << attempt, stop);
+                }
+            }
             state = next;
         }
         finally { File.Delete(temp); }

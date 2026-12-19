@@ -109,6 +109,7 @@ async function readPreferences() {
 
 async function waitForHostAppearance(request, signal) {
   const filename = join(directory, 'host-appearance.json');
+  let interval = 8;
   while (Date.now() < request.expiresAt && !signal?.aborted) {
     try {
       const state = JSON.parse(await readFile(filename, 'utf8'));
@@ -116,7 +117,8 @@ async function waitForHostAppearance(request, signal) {
     } catch (error) {
       if (error.code !== 'ENOENT') return 'failed';
     }
-    await delay(125);
+    await delay(interval);
+    interval = Math.min(125, interval * 2);
   }
   return 'unavailable';
 }
