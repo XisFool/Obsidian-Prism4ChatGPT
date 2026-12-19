@@ -163,7 +163,8 @@ export function createDock(schedule) {
     reconcile(composer, snapshot) {
       const nextRow = composer?.closest('[data-app-shell-workspace-row]');
       const workspace = composer?.closest('[data-app-shell-workspace]');
-      const nextBar = workspace?.querySelector('[data-app-shell-titlebar]:has([data-app-shell-main-titlebar])');
+      const nextBar = workspace ? [...workspace.querySelectorAll('[data-app-shell-titlebar]:has([data-app-shell-main-titlebar])')]
+        .find(candidate => !candidate.closest('[data-app-shell-active-page="false"]') && occupiesSpace(candidate)) : null;
       const nextPanels = workspace ? [...workspace.querySelectorAll(nativePanel)] : [];
       active = Boolean(composer);
       if (!active) toggle(false, false);
