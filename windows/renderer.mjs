@@ -49,17 +49,6 @@ function findComposer(root = document) {
     activeId: `${location.pathname}${location.search}${location.hash}` };
 }
 
-function isCodex(placement, previous) {
-  const shell = placement?.composer.closest('[data-app-shell-frame]');
-  const sidebar = shell?.querySelector('#app-shell-sidebar');
-  // A collapsed sidebar can unmount. Only reuse Codex for the same editor and route.
-  if (!sidebar) return shell?.dataset.appShellSidebarOpen === 'false' &&
-    placement.editor === previous?.editor && placement.activeId === previous.activeId;
-  const wordmark = sidebar.querySelector('button[aria-haspopup="menu"] .sr-only + svg[data-no-autosize]');
-  const brand = wordmark?.previousElementSibling.textContent.trim();
-  return brand ? brand === 'Codex' : !!sidebar.querySelector('svg[data-no-autosize][viewBox="0 0 322 80"]');
-}
-
 function findSurface(placement) {
   const login = document.querySelector('[data-desktop-login-surface]');
   if (visible(login)) return login;
@@ -218,7 +207,6 @@ export function mount() {
   let preferences = windowsDefaults;
   let paintedTheme = preferences.theme, appearanceId, waitingForMode, modeTimer;
   let dock, snapshot = null, dockFailed = false;
-  let confirmedCodex;
   let disposed = false, frame = 0, lease;
   let taverns = [];
   const tavernAttempts = new WeakMap();
@@ -258,17 +246,16 @@ export function mount() {
     updateRim(floatingPlacement ?? (covered ? null : placement), display);
     background.update(covered ? null : findSurface(placement), placement, display);
     const composer = placement?.composer;
-    confirmedCodex = isCodex(placement, confirmedCodex) ? placement : null;
     const dialogs = [...document.querySelectorAll(hostDialogs)].filter(visible);
     if (dialogs.length === 1) recoverTavern(dialogs[0], views, tavernAttempts);
-    const codex = confirmedCodex && !covered && !dialogs.length &&
-      composer.matches('[data-codex-composer-root]:not([data-dot-composer="true"])') &&
-      composer.closest('[data-app-shell-main-pane]') && composer.closest('[data-app-shell-workspace]') &&
-      !composer.closest('[data-chatgpt-composer]');
-    if (!dockFailed && (codex || dock)) {
+    const mainChat = composer && !covered && !dialogs.length &&
+      composer.matches('[data-codex-composer-root], [data-chatgpt-composer]') &&
+      !composer.closest('[data-dot-composer="true"]') && composer.closest('[data-app-shell-main-pane]') &&
+      composer.closest('[data-app-shell-workspace]');
+    if (!dockFailed && (mainChat || dock)) {
       try {
         dock ??= createDock(schedule);
-        dock.reconcile(codex ? composer : null, snapshot);
+        dock.reconcile(mainChat ? composer : null, snapshot);
       } catch {
         dockFailed = true;
         dock?.dispose();
@@ -284,8 +271,9 @@ export function mount() {
   const observer = new MutationObserver(schedule);
   observer.observe(document.body, { childList: true, subtree: true, attributes: true,
     attributeFilter: ['hidden', 'aria-hidden', 'inert', 'role', 'open', 'data-state', 'data-app-shell-active-page',
-      'data-codex-composer-root', 'data-composer-placement', 'data-composer-rail-placement', 'data-composer-layout',
-      'data-composer-radius-variant', 'data-app-shell-sidebar-open', 'viewBox', 'aria-label'] });
+      'data-codex-composer-root', 'data-chatgpt-composer', 'data-dot-composer', 'data-composer-placement',
+      'data-composer-rail-placement', 'data-composer-layout', 'data-composer-radius-variant',
+      'data-app-shell-sidebar-open', 'viewBox', 'aria-label'] });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
   document.addEventListener('visibilitychange', schedule, { signal });
   window.addEventListener('resize', schedule, { signal });

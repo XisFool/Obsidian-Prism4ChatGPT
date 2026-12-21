@@ -99,7 +99,7 @@ async function openRenderer(t, root, url) {
   return { send, evaluate };
 }
 
-test('Codex Dock shares settings, respects focus, and restores the workspace', { timeout: 30000 }, async t => {
+test('Codex and ChatGPT Dock share settings, respect focus, and restore the workspace', { timeout: 30000 }, async t => {
   const root = await mkdtemp(join(PRISM_TEST_TMP, 'prism-dock-'));
   const url = pathToFileURL(join(root, 'dock.html'));
   const sidebar = `<aside id="app-shell-sidebar"><button aria-haspopup="menu">
@@ -113,6 +113,7 @@ test('Codex Dock shares settings, respects focus, and restores the workspace', {
       .ComposerLayoutBody_fixture { width:min(620px, calc(100vw - 220px)) }
     </style>
     <div id="shell" data-app-shell-frame data-app-shell-sidebar-open="true" data-app-shell-workspace-row data-app-shell-workspace>
+    <header data-app-shell-active-page="false" data-app-shell-titlebar hidden><div data-app-shell-main-titlebar></div></header>
     <header id="bar" data-app-shell-titlebar><div data-app-shell-main-titlebar><button>宿主</button></div></header>`));
   const { send, evaluate } = await openRenderer(t, root, url.href);
   async function press(code, key, modifiers, windowsVirtualKeyCode) {
@@ -132,14 +133,21 @@ test('Codex Dock shares settings, respects focus, and restores the workspace', {
     let beat = setInterval(() => api.refresh(snapshot), 500);
     true`);
   await eventually(() => evaluate('!!host()'));
-  await evaluate(`const brand = document.querySelector('#app-shell-sidebar .sr-only'); true`);
-  for (const name of ['ChatGPT', 'ChatGPT 工作']) {
-    await evaluate(`brand.textContent=${JSON.stringify(name)}; api.refresh(snapshot); true`);
-    await eventually(() => evaluate('!host()'));
-    assert.equal(await evaluate('key()'), true);
-    await evaluate(`brand.textContent='Codex'; api.refresh(snapshot); true`);
-    await eventually(() => evaluate('!!host()'));
+  await evaluate(`const brand = document.querySelector('#app-shell-sidebar .sr-only'), input = document.querySelector('#composer'); true`);
+  for (const name of ['ChatGPT 工作', 'ChatGPT', 'Codex']) {
+    await evaluate(`brand.textContent=${JSON.stringify(name)};
+      input.toggleAttribute('data-chatgpt-composer', brand.textContent === 'ChatGPT');
+      input.toggleAttribute('data-codex-composer-root', brand.textContent !== 'ChatGPT');
+      api.refresh(snapshot); new Promise(resolve => requestAnimationFrame(() => resolve(true)))`);
+    assert.equal(await evaluate('!!host() && !get("#trigger").hidden'), true, name);
+    assert.equal(await evaluate('get("#trigger").click(); get("#drawer").inert'), false);
+    assert.equal(await evaluate('key(); get("#drawer").inert'), true);
   }
+  await evaluate(`input.dataset.dotComposer = 'true'; true`);
+  await eventually(() => evaluate('!host()'));
+  assert.equal(await evaluate('key()'), true);
+  await evaluate(`delete input.dataset.dotComposer; true`);
+  await eventually(() => evaluate('!!host()'));
   await evaluate(`const sidebar = document.querySelector('#app-shell-sidebar'), shell = document.querySelector('#shell');
     shell.dataset.appShellSidebarOpen='false'; sidebar.removeAttribute('id'); api.refresh(snapshot); true`);
   await wait(150);
