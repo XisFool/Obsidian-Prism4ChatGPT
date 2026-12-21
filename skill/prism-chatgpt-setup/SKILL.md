@@ -13,7 +13,7 @@ Prism 是独立的 Windows 伴随程序，通过 ChatGPT 进程的回环 CDP 端
 
 以下信息不要靠猜，先确认再动手：
 
-- 用户在哪个模式使用。Codex 可打开 Prism 抽屉，ChatGPT（部分版本显示为 ChatGPT Work）保留背景、波纹和桌宠，抽屉与快捷键停用。
+- 确认当前版本。自 preview.19 起，Codex 和 ChatGPT（含 ChatGPT Work）主聊天页都支持右上角棱镜和 **Alt + Shift + P**。preview.18 仅在 Codex 模式支持快捷设置。
 - ChatGPT 是否已打开、是否有未保存草稿——Prism 可能请求它正常退出并重开。
 - 是否设置过 `CODEX_HOME`——它决定配置与验证要读哪个目录。
 - 安装位置是否自定义过——先读注册表，不要假设默认目录。
@@ -30,7 +30,7 @@ Get-AppxPackage -Name OpenAI.Codex | Select-Object Version, Architecture, Packag
 Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PrismChatGPTWindows' -Name InstallLocation -ErrorAction SilentlyContinue
 ```
 
-需要满足：Windows 11 x64；商店版 ChatGPT x64 已安装（包族 `OpenAI.Codex_2p2nqsd0c76g0`）。建议在 Codex 模式下完成首次设置。
+需要满足：Windows 11 x64；商店版 ChatGPT x64 已安装（包族 `OpenAI.Codex_2p2nqsd0c76g0`）。
 
 安装目录默认是 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`；装到自定义目录时以注册表 `InstallLocation` 为准，后文所有路径都按实际安装目录替换。
 
@@ -52,10 +52,10 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 ## 4. 告诉用户如何快速上手
 
 1. 打开 **ChatGPT + Prism**，或在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**。
-2. 在 Codex 聊天页点击右上角棱镜或按 **Alt + Shift + P** 打开抽屉。要看完整舞台，在侧边栏「更多」（部分版本为「探索」）或插件详情页选择 **打开酒馆**。若提示「未能显示 打开酒馆」，点击 **重试**。
+2. 在 Codex 或 ChatGPT 主聊天页点击右上角棱镜或按 **Alt + Shift + P** 打开抽屉。要看完整舞台，在侧边栏「更多」（部分版本为「探索」）或插件详情页选择 **打开酒馆**。若提示「未能显示 打开酒馆」，点击 **重试**。
 3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，酒馆会显示保存状态。
 
-从 `0.2.0-preview.14` 起，酒馆「外观与波纹」支持全局明暗联动。已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。介绍配色与恢复行为时，参阅 [六档主题实拍](../../README.md#六档主题实拍)和[酒馆主题与 ChatGPT 外观](../../README.md#酒馆主题与-chatgpt-外观)。安装包见 [preview.18 预发行页](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.18)。
+从 `0.2.0-preview.14` 起，酒馆「外观与波纹」支持全局明暗联动。已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。介绍配色与恢复行为时，参阅 [六档主题实拍](../../README.md#六档主题实拍)和[酒馆主题与 ChatGPT 外观](../../README.md#酒馆主题与-chatgpt-外观)。安装包见 [preview.19 预发行页](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.19)。
 
 偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载都不会丢。
 
