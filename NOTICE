@@ -1,75 +1,90 @@
-Obsidian Prism (黑曜棱镜) — Optical UI, Motion & Thought Suite for Antigravity
-Copyright (C) 2026 RMvdesi (https://github.com/RMvdesi/obsidian-prism)
+Obsidian-Prism4ChatGPT — Themes, Ripples & Pixel Companions for ChatGPT (Windows)
+Downstream repository: https://github.com/XisFool/Obsidian-Prism4ChatGPT
+
+Based upon:
+  - Obsidian Prism (黑曜棱镜)
+    Copyright (C) 2026 RMvdesi (https://github.com/RMvdesi/obsidian-prism)
+  - LumaTide · 光汐 (formerly Obsidian-Prism4DSH)
+    https://github.com/Xintao-H/dsh-lumatide
 
 ================================================================================
-1. PRIMARY LICENSE & DOWNSTREAM DERIVATIVE OBLIGATIONS (GPL-3.0 + Section 7)
+1. PRIMARY LICENSE & MODIFICATION NOTICE (GPL-3.0-only + Section 7)
 ================================================================================
 
-Obsidian Prism as a unified work and all original modules authored for this
-project are licensed under the GNU General Public License v3.0 (GPL-3.0-only).
-See the `LICENSE` file in the root directory for the full license text.
+Obsidian-Prism4ChatGPT is a modified downstream derivative work distributed under
+the GNU General Public License v3.0 (GPL-3.0-only). See `LICENSE` in the root
+directory for the full license text.
+
+Modification summary (2026-12):
+  - Adapted Obsidian Prism visual themes, ripple core, mascot rig, composer rim
+    highlights (`windows/renderer.mjs`, `windows/background.mjs`), and the
+    LumaTide (formerly Obsidian-Prism4DSH) Tavern stage (`vendor/prism/panel-stage.mjs`)
+    to Microsoft Store ChatGPT for Windows (Codex and ChatGPT / ChatGPT Work modes).
+  - Replaced Antigravity-specific channels and daemon with a Windows NSIS installer,
+    loopback-only CDP launcher (`Prism.Windows.exe`), right-hand Prism Dock drawer
+    (`windows/dock.mjs`), host appearance sync (`windows/host-appearance.mjs`),
+    and MCP Tavern plugin (`plugins/prism/`).
+  - Unbundled Antigravity-only modules (`pulse-dashboard`, `effort-slider`,
+    `host-i18n`, thought translator, wallpapers, context vial).
 
 Pursuant to Sections 4, 5, and 7 of the GNU General Public License v3.0, any
 person or entity distributing copies, modified versions, ports, repackaged
-installers, or derivative works based on Obsidian Prism MUST comply with all of
-the following conditions:
+installers, or derivative works based on Obsidian Prism / Obsidian-Prism4ChatGPT
+MUST comply with all of the following conditions:
 
   (a) Copyleft / Open-Source Reciprocity (Sections 5 & 6):
       Any modified or derivative work distributed in source, bundled script, or
       binary installer form MUST be licensed as a whole at no charge under the
       GNU General Public License v3.0, with complete corresponding source code
-      made publicly accessible. Closed-source repackaging or proprietary
-      redistribution is strictly prohibited.
+      made publicly accessible (this installer bundles `Prism-Windows-Source.zip`).
+      Closed-source repackaging or proprietary redistribution is strictly prohibited.
 
   (b) Preservation of Legal & Attribution Notices (Section 7(b)):
       You MUST retain all copyright notices, this `NOTICE` file, the
       `THIRD_PARTY_NOTICES.md` file, and visible attribution crediting the
-      original project and author:
+      original upstream project and author:
         - Project: Obsidian Prism
         - Author:  RMvdesi
         - Source:  https://github.com/RMvdesi/obsidian-prism
-      If the derivative work includes an interactive settings or "About" UI
-      where legal notices or credits are displayed, equivalent attribution to
-      Obsidian Prism (RMvdesi) and its upstream contributors MUST be preserved.
+      And the adapted Tavern/DSH upstream:
+        - Project: LumaTide · 光汐 (formerly Obsidian-Prism4DSH)
+        - Source:  https://github.com/Xintao-H/dsh-lumatide
+      If a derivative work includes an interactive settings or "About" UI where
+      legal notices or credits are displayed, equivalent attribution MUST be
+      preserved.
 
   (c) Prominent Modification Marking & Non-Endorsement (Sections 5(a), 7(c)-(e)):
       Modified files and derivative distributions MUST carry prominent notices
       stating that you changed the files and the date of modification. You may
-      NOT use the name "Obsidian Prism" or the author handle "RMvdesi" to
-      endorse or promote derived products or misrepresent modified versions as
-      official releases without prior written permission.
+      NOT use the names "Obsidian Prism", "LumaTide", "Obsidian-Prism4DSH", or
+      the handle "RMvdesi" to endorse or promote derived products or misrepresent
+      modified versions as official releases without prior written permission.
 
 ================================================================================
-2. ABSORBED UPSTREAM OPEN-SOURCE COMPONENTS (MIT LICENSE — GPL-3.0 COMPATIBLE)
+2. UPSTREAM OPEN-SOURCE COMPONENTS & BUNDLED RUNTIMES
 ================================================================================
 
-Obsidian Prism incorporates and adapts components from the following permissively
-licensed (MIT) open-source projects, whose original copyright and permission
-notices are preserved in full in `THIRD_PARTY_NOTICES.md`:
+Incorporated/adapted components and upstream credits are preserved in full in
+`THIRD_PARTY_NOTICES.md`. In this repository, adapted upstream UI/motion assets
+live under `vendor/prism/` (`dual-mascot-rig.js`, `octopath-stage-webgl.js`,
+`panel-stage.mjs`, `ripple-core.js`), `windows/background.mjs`, and
+`windows/renderer.mjs`.
 
-  - 0DNANCY/agy-claude-style (https://github.com/0DNANCY/agy-claude-style)
-    Copyright (c) 2026 0DNANCY — MIT License (compatible with GPL-3.0-only)
-  - ATtacK030130/antigrative-dashboard v0.9.1 (https://github.com/ATtacK030130/antigrative-dashboard)
-    Copyright (c) 2026 AG Pulse contributors — MIT License (compatible with GPL-3.0-only),
-    absorbed and adapted in `vendor/pulse-dashboard/`
-  - LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider (https://github.com/LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider)
-    Copyright (c) 2026 月上寒 / LLYSH-HANNARI — MIT License (compatible with GPL-3.0-only),
-    absorbed and adapted in `vendor/effort-slider/`
-  - yiheng8023/antigravity-chinese v3.3.63 (https://github.com/yiheng8023/antigravity-chinese)
-    Copyright (c) 2026 Antigravity Chinese Localization Contributors — MIT License (compatible with GPL-3.0-only),
-    dictionary & DOM translation reference re-architected into pure CDP Channel 4 in `vendor/host-i18n/`
-
-Design & interaction inspiration is also gratefully credited to:
-  - Nwflower/dsh-claude-style
-  - Microqian2th/dsh-codex-effort-slider
-  - mobius/dsh-performance-slider
-  - claudenoshujin/claude-web (Mascot Pile & Micro-Ecology Interaction Inspiration)
-  - wp3171216237/dsh-TUI (Deepy DeepSeek pixel whale design & water-spout inspiration, MIT License)
+Bundled third-party runtime and package notices shipped with the Windows
+installer:
+  - npm dependencies bundled in `plugins/prism/dist/server.cjs` and `tavern.html`:
+    see `marketplace/plugins/prism/dist/npm-notices.txt`
+  - Node.js 24.23.0 runtime:
+    see `marketplace/plugins/prism/runtime/LICENSE`
+  - .NET 10 runtime:
+    see `dotnet-LICENSE.txt` and `dotnet-ThirdPartyNotices.txt`
 
 ================================================================================
-3. NON-AFFILIATION DISCLAIMER
+3. NON-AFFILIATION & TRADEMARK DISCLAIMER
 ================================================================================
 
-Obsidian Prism is an independent open-source project and is not affiliated with
-or endorsed by Google LLC. "Antigravity" and "Google" are trademarks or product
-names of Google LLC, referenced solely to describe compatibility.
+Obsidian-Prism4ChatGPT is an independent open-source project and is not
+affiliated with or endorsed by OpenAI, Google LLC, RMvdesi / Obsidian Prism, or
+Xintao-H / LumaTide (formerly Obsidian-Prism4DSH). "OpenAI", "ChatGPT", "Codex",
+"Antigravity", and "Google" are trademarks or product names of their respective
+owners, referenced solely to describe compatibility.

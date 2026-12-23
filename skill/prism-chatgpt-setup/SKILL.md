@@ -38,14 +38,14 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 
 1. 从项目 README 的发行页下载 `.exe` 安装包，不要用源码压缩包。
 2. 运行安装包（可加 `/S` 静默）。若安装目录已有 `Prism.Windows.exe`，安装器先运行 `--stop`；接着复制程序与 `marketplace/`、写 `Uninstall.exe`、执行 `Prism.Windows.exe --install`，成功后写 HKCU 卸载项。**静默安装不会显示失败提示**，务必检查安装器退出码；失败时查看安装目录下的 `install-error.txt` 和修改时间。
-3. `--install` 会调用商店版内置 `<InstallLocation>\app\resources\codex.exe`，注册本地市场、插件与 MCP 服务，并创建开始菜单快捷方式 **ChatGPT + Prism**。
+3. `--install` 会调用商店版内置 `<InstallLocation>\app\resources\codex.exe`，执行 `plugin marketplace add` 与 `plugin add`，校验插件缓存中的 `dist/server.cjs` SHA-256、通过 `mcp list --json` 核对 MCP 服务、运行 `--initialize-preferences`，并创建开始菜单快捷方式 **ChatGPT + Prism**。
 4. 安装中止时查看安装目录下的 `install-error.txt`。命令失败时文件记录步骤与退出码，不包含底层命令的 stderr；其他失败可能显示说明或错误代码。文件可能是上一次失败留下的，先看修改时间；在调用 `--install` 前中止时不会更新该文件。
 
 旧版独立浮层和 Native 安装入口已退役。请用 README 链接的 Windows 发行包。注册的本地市场如果指向已删除的目录，可能导致 `codex plugin marketplace list` 返回非 0，影响安装或卸载。
 
 ## 3. 启动与启用
 
-- **推荐**：从开始菜单打开 **ChatGPT + Prism**。若当前 ChatGPT 进程没有调试端口，Prism 会请求它正常退出（Ctrl+Q）并以 `--remote-debugging-port=0` 重开——先提醒用户保存草稿。
+- **推荐**：从开始菜单打开 **ChatGPT + Prism**。若当前 ChatGPT 进程没有调试端口，Prism 会请求它正常退出（Ctrl+Q）并携带 `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1` 通过官方 `ActivateApplication` 重开——先提醒用户保存草稿。
 - **备选**：打开 ChatGPT → Codex 插件管理 → **Prism Tavern Preview** 详情页 → **启用 Prism（必要时重启 ChatGPT）**。点击后整个握手只有几秒，期间 ChatGPT 主窗口必须保持前台且可见；完全退出 ChatGPT 后需要重新启用。
 - **关闭效果**：同一详情页点 **关闭 Prism 效果**，立即停止，无需重启 ChatGPT。
 
@@ -53,9 +53,9 @@ Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVers
 
 1. 打开 **ChatGPT + Prism**，或在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**。
 2. 在 Codex 或 ChatGPT 主聊天页点击右上角棱镜或按 **Alt + Shift + P** 打开抽屉。要看完整舞台，在侧边栏「更多」（部分版本为「探索」）或插件详情页选择 **打开酒馆**。若提示「未能显示 打开酒馆」，点击 **重试**。
-3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，酒馆会显示保存状态。
+3. 调整场景预设（全效光学 / 专注阅读 / 静谧节能）、主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、波纹光谱色调（随主题 / 钴蓝 / 虹彩 / 琥珀 / 单色）、聊天背景开关、氛围光亮度（关闭 / 35% / 70% / 100%）、深色极光风格（极夜琉纱 / 幽邃光晕）与光晕范围（窄 / 标准 / 宽）、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、显示输入卡桌宠、减少动态效果、忽略系统减弱动画、目标帧率（60 / 120 / 180 / 原生）以及桌宠阵容。改动会自动保存，酒馆与抽屉底栏均会显示保存状态。
 
-从 `0.2.0-preview.14` 起，酒馆「外观与波纹」支持全局明暗联动。已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式验证。介绍配色与恢复行为时，参阅 [六档主题实拍](../../README.md#六档主题实拍)和[酒馆主题与 ChatGPT 外观](../../README.md#酒馆主题与-chatgpt-外观)。安装包见 [preview.19 预发行页](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.19)。
+从 `0.2.0-preview.14` 起，酒馆「外观与波纹」支持全局明暗联动（首次在 `26.1201.5006.0` Codex 模式验证）；`preview.19` 已在 `26.1215.2850.0` 隔离副本验证 Codex 与 ChatGPT 工作模式的抽屉、六档配色与桌宠页。介绍配色与恢复行为时，参阅 [六档配色与宿主明暗联动](../../README.md#01--六档配色与宿主明暗联动) 和 [兼容性验证](../../README.md#兼容性验证)。安装包见 [preview.19 预发行页](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.19)。
 
 偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载都不会丢。
 
@@ -90,12 +90,14 @@ finally { $env:CODEX_HOME = $previousCodexHome }
 
 - **`install-error.txt` 写「Prism 的 plugin marketplace list 步骤失败（退出码 1）。」**：安装器只记录步骤名与退出码，根因要看这条命令自己的 stderr。已知的一种原因是 `CODEX_HOME\config.toml` 里 `[marketplaces.<名称>]` 指向已删除的目录，stderr 形如 `failed to load marketplace(s): ... marketplace root does not contain a supported manifest`；但不要预设就是这个原因，先按上面的命令手动跑一次读完整报错。确认指向某个不存在的市场目录后，**先问用户**是否允许备份并修改 `config.toml`，再删除那一段注册，然后复跑确认 `exit=0`。不要读取或输出 `auth.json`、`.sandbox-secrets` 等凭据。拿不到 stderr 或原因仍不明时，如实告诉用户「根因未查明」。
 - **酒馆能保存但聊天区没效果**：Prism 未启用；或 ChatGPT 窗口被最小化/隐藏（`document.hidden` 时渲染器不绘制）。让用户把窗口切到前台并保持可见。
-- **酒馆提示配色已保存但 ChatGPT 外观应用失败**：确认 Prism 已启用，然后让用户重新点选配色。
+- **酒馆提示「配色已保存。应用 ChatGPT 外观失败，请重试。」或「配色已保存。请确认 Prism 已启用，然后重新点选配色以应用 ChatGPT 外观。」**：确认 Prism 已启用且主窗口可见，然后让用户重新点选配色。
 - **「检测到多个 ChatGPT 实例」**：关闭多余的 ChatGPT 窗口或进程后重试。
-- **「此次启用请求已过期」/「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」**：握手只有几秒，在前台插件详情页重新点击即可。
+- **「此次启用请求已过期」/「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」/「Prism 启用请求已取消或过期。」/「Windows 已收到启动请求，但 Prism 未及时接手。请重试。」**：握手只有几秒，在前台插件详情页重新点击即可。
+- **右上角棱镜隐藏或 `Alt + Shift + P` 无响应**：标题栏空间不足时会隐藏棱镜，仍可按 `Alt + Shift + P` 呼出抽屉；若快捷键无效，关掉弹窗回到 Codex/ChatGPT 主聊天页，并确认已通过 **ChatGPT + Prism** 启动。
+- **「ChatGPT 尚未退出」或「ChatGPT 已通过另一个入口启动。需要时请在新窗口再次启用 Prism。」**：完成客户端退出确认，或回到 **ChatGPT + Prism** 入口重新打开。
 - **`Prism is still running. Close it and try again.`**：安装器已经先跑过 `--stop` 仍失败，请用户完全退出 **ChatGPT + Prism**（确认没有 `Prism.Windows.exe` 进程）后重跑安装包。
 - **升级时提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」**：先在 ChatGPT 插件管理中移除旧的 Prism 插件/市场，再重跑安装包。
-- **卸载时提示 `Could not remove Prism Tavern or the launcher.`**：卸载已中止，具体原因不一定是插件市场列表。先查看安装目录下 `install-error.txt` 的内容与时间；如果提示市场列表失败，按第一条排查，再重新卸载。清理过程可能在中止前已经完成部分操作。
+- **卸载时提示 `Could not remove Prism Tavern or the launcher. See <InstallDir>\install-error.txt.`**：卸载已中止，具体原因不一定是插件市场列表。先查看安装目录下 `install-error.txt` 的内容与时间；如果提示市场列表失败，按第一条排查，再重新卸载。清理过程可能在中止前已经完成部分操作。
 
 ## 6. 安装器不可用时（仅限明确要求的高级用户）
 
@@ -108,11 +110,11 @@ finally { $env:CODEX_HOME = $previousCodexHome }
 5. 替换后核对哈希；确认 ChatGPT 主进程已持有回环 CDP 监听后再无参数启动 Prism，避免触发客户端退出重开。
 6. 失败时用 `$bak` 回滚并告知用户。
 
-只换 exe 不会升级插件或运行时；若目标版本还包含 `marketplace/` 的更新，应使用该版本的完整安装包。安装器会校验插件缓存中的 `dist/server.cjs` 与安装包一致。保留偏好文件。
+只换 exe 不会升级插件或运行时；此外，`DockPreferences.cs` 会直接启动安装目录（而非 Codex 插件缓存）下的 `marketplace/plugins/prism/dist/server.cjs`，单换 exe 可能造成内嵌渲染器与 `server.cjs` 版本失步。若目标版本还包含 `marketplace/` 的更新，应使用该版本的完整安装包。安装器会校验插件缓存中的 `dist/server.cjs` 与安装包一致。保留偏好文件。
 
 ## 7. 卸载
 
-在 Windows「已安装的应用」卸载 **ChatGPT + Prism (Preview)**（内部执行 `--uninstall`，移除市场、插件与快捷方式），然后退出并重新打开 ChatGPT。用户偏好保留。
+在 Windows「已安装的应用」卸载 **ChatGPT + Prism (Preview)**（内部执行 `--uninstall`，移除市场、插件、快捷方式及安装记录 `prism-install.json` / 隔离模式 `prism-windows-install.json`），然后退出并重新打开 ChatGPT。用户偏好保留。
 
 ## 约束
 
@@ -123,4 +125,4 @@ finally { $env:CODEX_HOME = $previousCodexHome }
 
 ## 资源
 
-无捆绑脚本或参考文件。事实来源：`windows/Program.cs`、`windows/PluginSetup.cs`、`windows/installer.nsi`、`windows/PluginEnable.cs`、`windows/WindowsClient.cs`、`native/LocalHost.cs`、`native/CdpTransport.cs`、`shared/settings.cjs`、`plugins/prism/server/index.mjs`、`plugins/prism/server/enable-windows.mjs`、`plugins/prism/ui/tavern.html`。
+无捆绑脚本或参考文件。事实来源：`windows/Program.cs`、`windows/PluginSetup.cs`、`windows/installer.nsi`、`windows/PluginEnable.cs`、`windows/WindowsClient.cs`、`windows/RendererBridge.cs`、`windows/DockPreferences.cs`、`windows/HostAppearance.cs`、`windows/Prism.Windows.csproj`、`windows/mcp.json`、`windows/dock.mjs`、`windows/dock-view.mjs`、`windows/renderer.mjs`、`windows/host-appearance.mjs`、`native/LocalHost.cs`、`native/CdpTransport.cs`、`shared/settings.cjs`、`shared/preference-path.cjs`、`plugins/prism/server/index.mjs`、`plugins/prism/server/enable-windows.mjs`、`plugins/prism/server/preferences.mjs`、`plugins/prism/ui/preferences-ui.mjs`、`plugins/prism/ui/tavern.html`、`scripts/Build-WindowsRelease.ps1`。

@@ -2,165 +2,216 @@
 
 # Obsidian-Prism4ChatGPT
 
-为 Windows 版 ChatGPT 带来聊天背景、波纹和像素桌宠。
+**为 Windows 版 ChatGPT 带来动态聊天背景、字符波纹、光学彩边与像素桌宠。**
 
-本项目基于 [RMvdesi 的 Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 与 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，将其中部分视觉与交互体验适配到 ChatGPT。感谢原作者及上游贡献者。
+六档配色联动明暗 · 极光与字符波纹 · 右侧 Prism 抽屉 · 酒馆选角舞台 · Codex & ChatGPT 双模式共用
 
-![预览版](https://img.shields.io/badge/release-preview-blue) ![版本](https://img.shields.io/badge/version-0.2.0--preview.19-blue) ![Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-blue) [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-green)](./LICENSE)
+[**下载安装包**](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.19/Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe) · [发行说明与校验](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.19) · [安装与升级](#安装与升级) · [快速上手](#快速上手) · [启动与架构](./docs/windows-launch.md) · [常见问题](#常见问题)
 
-简体中文 | [English](./docs/README.en.md)
+<p>
+  <img src="https://img.shields.io/badge/release-preview-blue?style=flat-square" alt="预览版">
+  <img src="https://img.shields.io/badge/version-0.2.0--preview.19-0f172a?style=flat-square" alt="版本 0.2.0-preview.19">
+  <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-1e293b?style=flat-square" alt="Windows 11 x64">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2563eb?style=flat-square" alt="GPL-3.0-only"></a>
+  <a href="./NOTICE"><img src="https://img.shields.io/badge/attribution-NOTICE-8b5cf6?style=flat-square" alt="Attribution NOTICE"></a>
+</p>
 
-**[下载安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.19/Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe)** · [发行说明与校验文件](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/tag/v0.2.0-preview.19)
+**简体中文** | [English](./docs/README.en.md)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/preview14/obsidian.webp">
-  <img src="./assets/screenshots/preview14/crystal.webp" alt="白昼冷晶配色下带有 Prism 背景和输入框的 Codex 空白聊天页" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshots/preview14/full-optics-obsidian.webp">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/screenshots/preview14/full-optics-crystal.webp">
+  <img src="./assets/screenshots/preview14/full-optics-obsidian.webp" alt="全效光学预设下带有极光、彩色字符波纹和四只像素桌宠的 Windows Codex 空白聊天页" width="100%">
 </picture>
+
+<sub>实拍自 Windows 版 Codex 空白聊天页（全效光学预设、100% 氛围光）。随系统深浅外观自动切换黑曜 / 冷晶首图。</sub>
 
 </div>
 
-> 本项目独立维护，不是 OpenAI、Obsidian Prism 或 Obsidian Prism4DSH 的官方发行版。
+> **非官方社区项目声明**
+>
+> 本项目独立维护，与 OpenAI、[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 及 [LumaTide · 光汐](https://github.com/Xintao-H/dsh-lumatide)（原名 `Obsidian-Prism4DSH`）无隶属或官方背书关系。项目基于上游开源代码适配 Windows 版 ChatGPT 的 Codex 与 ChatGPT 模式，感谢原作者及所有上游贡献者。
 
-## preview.19 更新
+## preview.19 亮点
 
-- **Codex 和 ChatGPT 共用快捷设置**，包括部分版本中的「ChatGPT 工作」模式。在主聊天页点击右上角棱镜或按 **Alt + Shift + P**。切换页面后，Prism 会跳过隐藏的标题栏，解决棱镜偶尔消失的问题。
-- 在抽屉里切换两款深色或两款浅色配色时，**聊天背景会立即预览新配色**。酒馆保存后会通知聊天页刷新。深浅色互换时，Prism 会等 ChatGPT 同步明暗模式，减少闪色。
+- **Codex 与 ChatGPT 共用右侧快捷抽屉**（含部分版本中的「ChatGPT 工作」模式）：在主聊天页点击右上角棱镜或按 **Alt + Shift + P** 即可调色、切桌宠。Prism 会跳过隐藏标题栏，避免切换页面后棱镜消失。
+- **同极性配色即时预览**：在抽屉内切换两款深色或两款浅色时，聊天背景立即刷新；酒馆保存后同步通知聊天页。跨深浅色切换时，Prism 会等待 ChatGPT 同步明暗模式以减少闪色。
 
-## 六档主题实拍
+---
 
-四款固定配色会同时切换 ChatGPT 的全局明暗。六张图取自同一尺寸的 Windows 版 Codex 空白聊天页，可以并排对照聊天底色、光晕和输入框。
+## 01 · 六档配色与宿主明暗联动
 
-| 深色 | 浅色 |
+<p align="center">
+  <img src="./assets/screenshots/palettes.webp" alt="深空黑曜、白昼冷晶、暖炭玄岩和暖白画册四款固定配色的同尺寸 Codex 空白页对比" width="100%">
+</p>
+
+四款固定配色会同步切换 ChatGPT 的全局明暗；`随系统` 跟随宿主当前明暗；`宿主原色` 恢复第一次联动前的模式（包括「系统」）。
+
+| 主题配色 | 配置键 | ChatGPT 明暗联动 | 视觉观感 |
+| --- | --- | --- | --- |
+| **深空黑曜** | `obsidian` | 切至深色 | 冷调黑灰底色，极光与字符波纹对比锐利 |
+| **暖炭玄岩** | `warm` | 切至深色 | 偏暖的炭黑底色，夜间长时间阅读更柔和 |
+| **白昼冷晶** | `crystal` | 切至浅色 | 清冷浅蓝灰底色，白天办公通透干净 |
+| **暖白画册** | `alabaster` | 切至浅色 | 米色调暖白纸感底色，温润不刺眼 |
+| **随系统**（默认） | `auto` | 保持宿主当前设置 | Prism 背景自动匹配 ChatGPT 当前明暗 |
+| **宿主原色** | `host` | 恢复联动前模式（含「系统」） | 保留 ChatGPT 原有底色，按需叠加波纹与桌宠 |
+
+<details>
+<summary>查看「随系统」「宿主原色」与「全效光学」单张原图</summary>
+
+| 随系统（图中宿主为深色） | 宿主原色（图中恢复为深色） |
 | --- | --- |
-| **深空黑曜** · 冷调黑灰底色<br>![深空黑曜](./assets/screenshots/preview14/obsidian.webp) | **白昼冷晶** · 蓝灰色调的浅底<br>![白昼冷晶](./assets/screenshots/preview14/crystal.webp) |
-| **暖炭玄岩** · 偏暖的炭黑底色<br>![暖炭玄岩](./assets/screenshots/preview14/warm.webp) | **暖白画册** · 米色调的暖白底<br>![暖白画册](./assets/screenshots/preview14/alabaster.webp) |
+| ![随系统](./assets/screenshots/preview14/auto.webp) | ![宿主原色](./assets/screenshots/preview14/host.webp) |
 
-| 随宿主变化 | 使用宿主底色 |
+| 深空黑曜 · 全效光学（100% 氛围光） | 白昼冷晶 · 全效光学（100% 氛围光） |
 | --- | --- |
-| **随系统** · Prism 背景跟随 ChatGPT 当前明暗，图中宿主为深色<br>![随系统](./assets/screenshots/preview14/auto.webp) | **宿主原色** · 使用 ChatGPT 底色并恢复联动前的模式，图中恢复为深色<br>![宿主原色](./assets/screenshots/preview14/host.webp) |
+| ![深空黑曜全效光学](./assets/screenshots/preview14/full-optics-obsidian.webp) | ![白昼冷晶全效光学](./assets/screenshots/preview14/full-optics-crystal.webp) |
 
-在 Codex 或 ChatGPT 主聊天页按 **Alt + Shift + P**，打开「外观与波纹」即可试色。也可以从酒馆调整同一套设置。
+</details>
 
-### 全效光学场景
+---
 
-在酒馆的「外观与波纹 → 场景预设」选「全效光学」，再点击聊天空白处。下面两张图取自同一个空白 Codex 页面，展示 100% 氛围光下扩散的彩色波纹，以及深浅配色中的背景光。
+## 02 · 极光、波纹与输入区光效
 
-| 深空黑曜 · 蓝绿极光和彩色字符波纹 | 白昼冷晶 · 蓝紫光晕和彩色字符波纹 |
+<p align="center">
+  <img src="./assets/screenshots/ripples.webp" alt="聊天区点击、打字与鼠标划过时的动态字符波纹演示" width="100%">
+</p>
+
+- **三档场景预设与细致光效**：内置 `全效光学`、`专注阅读`（默认，35% 氛围光 + 微光波纹）与 `静谧节能`。支持 `聊天背景` 开关、`氛围光亮度`（关闭 / 35% / 70% / 100%）、五档 `波纹光谱色调`（随主题 / 钴蓝 / 虹彩 / 琥珀 / 单色）、深色 `极光风格`（极夜琉纱 / 幽邃光晕）与 `光晕范围`（窄 / 标准 / 宽，浅色下也可提前预设），以及目标帧率（60 / 120 / 180 / 原生）与 `忽略系统减弱动画`。
+- **多源动态波纹**：支持 `点击与打字`、`仅点击`、`仅打字` 三种触发，可选开启 `光标微澜与光斑`（鼠标划过空白区产生轻掠尾迹）。代码已监听 `compositionend` 以适配输入法组合结束；真实中文输入法下的表现尚待专项实机确认。
+- **输入框彩边、桌宠反光与消息气泡**：开启 `聊天背景` 且氛围光大于 0 时，指针沿输入框内沿移动会唤起跟随圆角的彩虹高光（单行展开为多行时自动贴合），靠近桌宠时会在角色身上映出相应色调；在非 `宿主原色` 且氛围光大于 0 时，鼠标悬停自己已发送的消息还会显示描边与光泽，选字与链接不受影响。
+- **脚底基准对齐**：主宠与迷你小蟹角在普通 Codex 输入框共用上沿作为基准线，WebGL 上下文丢失时自动回退至 2D 绘制。
+
+---
+
+## 03 · Prism 抽屉与酒馆舞台
+
+<p align="center">
+  <img src="./assets/screenshots/prism-dock.webp" alt="Prism 右侧抽屉三联展示：深色外观与波纹、深色桌宠快捷选角、浅色外观与波纹" width="100%">
+</p>
+
+<sub>由本仓库 `windows/dock.mjs` 渲染源码在无头浏览器中实拍：左侧为深色外观页，中间为深色桌宠页，右侧为浅色外观页。</sub>
+
+想要完整的像素酒馆动画舞台与全部外观滑块？从 Codex 侧边栏「更多」（部分版本为「探索」）或插件详情页打开 **打开酒馆**。
+
+<table>
+  <tr>
+    <td align="center" width="58%"><img src="./assets/screenshots/tavern-stage.png" alt="Prism 酒馆桌宠选角舞台" width="100%"><br><sub>酒馆选角舞台（聚光灯与视差动画，支持四档阵容预设）</sub></td>
+    <td align="center" width="42%"><img src="./assets/screenshots/tavern-settings.png" alt="Prism 酒馆外观与波纹完整设置页" width="260"><br><sub>酒馆「外观与波纹」完整设置（与抽屉实时共用偏好）</sub></td>
+  </tr>
+</table>
+
+### 常用操作速查
+
+| 位置 / 快捷键 | 操作 |
 | --- | --- |
-| ![深空黑曜全效光学实拍](./assets/screenshots/preview14/full-optics-obsidian.webp) | ![白昼冷晶全效光学实拍](./assets/screenshots/preview14/full-optics-crystal.webp) |
+| **右上角棱镜 / `Alt + Shift + P`** | 在 Codex 或 ChatGPT（含 ChatGPT Work）主聊天页展开 / 收起 Prism 抽屉；标题栏空间不足棱镜隐藏时仍可用快捷键呼出 |
+| **抽屉左沿** | 拖拽调宽（`380–560 px`），聚焦后可用 `←` / `→` 按 `10 px` 微调；双击恢复默认 `424 px` |
+| **图钉 / `Esc`** | 窗口足够宽（工作区可保留 `≥ 680 px`）且无冲突右侧面板时可并排固定，否则覆盖聊天区；按 `Esc` 收起，未固定时点击外部也会收起 |
+| **桌宠选角** | 可开关 `显示输入卡桌宠`，单独切换 `Claude 蟹`、`Gemini 猫`、`GPT 白龙`、`DeepSeek 蓝鲸` 与 `迷你小蟹角`（× 3），或一键选 `双宠经典` / `四宠同台` / `全员上场` / `全员休息` |
+| **插件详情页** | 提供 `启用 Prism（必要时重启 ChatGPT）`、`关闭 Prism 效果` 与 `打开酒馆`，改动均自动保存至本地 |
 
-## 与原项目的关系和功能范围
+---
 
-[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 是 RMvdesi 和贡献者为 Google Antigravity 开发的界面套件；[Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH) 将其适配到 DeepSeek Harness。本项目参考并复用上游部分代码和设计，适配了 Windows 版 ChatGPT 的 Codex 和 ChatGPT 模式，功能和安装方式与原项目不同。
+## 04 · 与上游项目的关系和功能范围
 
-以下对照以本项目 **0.2.0-preview.19** 的 Windows 安装包为准，仅列出与原项目 README 中 **v1.0.9-beta.10** 的主要差异。
+[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 是面向 Google Antigravity 的光学界面与工作流套件；[LumaTide · 光汐](https://github.com/Xintao-H/dsh-lumatide)（原名 `Obsidian-Prism4DSH`）将其移植适配到 DeepSeek Harness。本项目复用了上游部分视觉、波纹与桌宠组件及酒馆舞台，针对 Windows 版 ChatGPT 的双模式进行独立适配。
 
-| 功能 | 原项目 Obsidian Prism | 本预览版 |
+下表仅对照本项目 **`0.2.0-preview.19`** 与原项目 **`v1.1.1`** README 中的主要功能差异：
+
+| 功能 | 上游 Obsidian Prism (`v1.1.1`) | 本预览版 (`0.2.0-preview.19`) |
 | --- | --- | --- |
-| 主题与背景 | 提供深浅主题和工作区界面效果 | 借鉴配色和氛围效果，应用于聊天背景；不覆盖原项目的完整工作区主题 |
-| 光效与波纹 | 提供光学界面及动态效果 | 使用上游波纹核心，适配聊天区的点击、打字和光标效果 |
-| 像素桌宠 | 提供输入区桌宠和角色动画 | 使用上游桌宠组件及经 Prism4DSH 适配的酒馆舞台，在酒馆选择阵容并显示在输入框上沿；交互细节不保证与原项目一致 |
-| 上下文用量 | 提供输入区试管和用量详情 | **未包含**试管与用量详情 |
-| 模型选择与推理强度 | 提供模型选择界面与推理强度控件 | **未包含**这些控件 |
-| 其他工作区功能 | 包含思考与标题翻译、自定义图片或视频壁纸、侧边栏项目分区等 | **未包含**这些功能 |
+| 主题与明暗联动 | Classic 四套主题 + Borealis 4×2 陶瓷主题包与封面画廊 | 借鉴四套经典配色并增加 `随系统` / `宿主原色`，联动 ChatGPT 全局明暗；不含 Borealis 与完整宿主工作区换肤 |
+| 右侧控制坞 | Prism Dock（4 核心页签 + 3 可隐藏模块，快捷键 `1–7`） | 轻量化 Prism 抽屉（`外观与波纹` / `桌宠` 两页签，`Alt + Shift + P`），与酒馆共用偏好 |
+| 极光、波纹与光效 | WebGL2 地平线极光、字符波纹、边框高光与流式淡入 | 复用波纹核心与彩边思路，适配聊天区点击/打字/光标波纹、输入框彩边、桌宠反光与消息气泡 |
+| 像素桌宠与酒馆 | 输入区桌宠堆叠互动与酒馆舞台 | 复用桌宠组件与经 LumaTide（原 Prism4DSH）适配的酒馆舞台；交互细节不保证与上游一致 |
+| 上下文用量与配额 | 512K 上下文试管、5h/周双池配额与实时遥测 | **未包含**试管与用量详情 |
+| 模型选择与推理强度 | 周期表选模器（含可选 3D 键盘）与推理滑块 | **未包含**这些控件 |
+| 思考翻译 / 壁纸 / 工作台增强 | 思考与标题翻译、图片/视频/场景壁纸、Omni 检视台、行内 Diff 等 | **未包含**这些功能 |
 
-本预览版通过本地启动器连接 ChatGPT 并加载聊天效果。Codex 和 ChatGPT 主聊天页的快捷设置与酒馆共用偏好。版权、上游署名及第三方许可详见 [NOTICE](./NOTICE)、[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 和 [LICENSE](./LICENSE)。
+---
 
-## 功能
-
-- **聊天背景**：选择配色、氛围光和场景预设。
-- **波纹效果**：点击空白区或打字时显示动态波纹，鼠标划过时另有轻掠尾迹与光斑；可调整强度、触发方式和帧率。
-- **像素桌宠**：在酒馆选择伙伴和阵容，显示在输入框上沿。
-
-![桌宠选角舞台](./assets/screenshots/tavern-stage.png)
-
-## 安装
+## 安装与升级
 
 ### 安装前检查
 
-- Windows 11 x64。
-- 已安装微软商店版 ChatGPT x64（包族 `OpenAI.Codex_2p2nqsd0c76g0`）。
-- 需要确认时可在 PowerShell 运行 `Get-AppxPackage -Name OpenAI.Codex | Select-Object Version, Architecture, InstallLocation`。
+- **Windows 11 x64**，已安装微软商店版 ChatGPT x64（包族 `OpenAI.Codex_2p2nqsd0c76g0`）。
+- 可在 PowerShell 确认安装信息：
+
+```powershell
+Get-AppxPackage -Name OpenAI.Codex | Select-Object Version, Architecture, InstallLocation
+```
 
 ### 安装步骤
 
-1. [下载 Windows 安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.19/Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe)。在发行页面请选择 `.exe` 安装包，不要选择源码压缩包。
-2. 运行安装包，按提示完成安装。程序会自动注册酒馆插件并创建 **ChatGPT + Prism** 快捷方式，无需手动导入插件。可加 `/S` 静默安装，但静默模式不会显示任何失败提示，请检查安装器退出码和安装目录下的 `install-error.txt`。
-3. 从开始菜单打开 **ChatGPT + Prism**，背景、波纹和桌宠会自动加载。如果 ChatGPT 已打开且没有调试端口，Prism 会请求它正常退出并重开，请先保存草稿。
+1. [下载 `.exe` 安装包](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.19/Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe)（请勿下载源码压缩包）。
+2. 运行安装包并按提示完成安装。程序会自动注册 **Prism Tavern Preview** 酒馆插件并创建开始菜单快捷方式 **ChatGPT + Prism**，无需手动导入插件。可加 `/S` 静默安装，但静默模式不显示失败弹窗，请检查退出码及安装目录下的 `install-error.txt`。
+3. 从开始菜单打开 **ChatGPT + Prism**，聊天背景、波纹与桌宠会自动加载。若 ChatGPT 已在运行且没有调试端口，Prism 会请求其正常退出并重开，请先保存草稿。
 
-默认安装位置为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`。装到自定义目录时，安装器会沿用「已安装的应用」里记录的安装位置。升级前请保存草稿，等任务结束后退出 ChatGPT，再运行新安装包。升级会保留偏好。若提示「Codex 已注册另一份 Prism Local 市场」或「Codex 已启用来自另一安装目录的 Prism Tavern」，先在 ChatGPT 插件管理中移除旧的 Prism 插件或市场，再重跑安装包。
+默认安装路径为 `%LOCALAPPDATA%\Programs\PrismChatGPTWindows`；自定义安装目录会在升级时自动沿用注册表记录的位置。升级前请保存草稿、等待任务结束并退出 ChatGPT。若升级时提示 `Codex 已注册另一份 Prism Local 市场。请先在 ChatGPT 插件管理中处理现有的 Prism 安装。` 或 `Codex 已启用来自另一安装目录的 Prism Tavern`，请先在插件管理中移除旧条目后重跑安装包。
 
-如需验证下载，请将 [SHA-256 校验文件](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.19/Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe.sha256) 与安装包放在同一目录，在该目录运行以下 PowerShell 命令，核对两行哈希值是否一致。
+<details>
+<summary>SHA-256 下载校验（点击展开）</summary>
+
+将 [SHA-256 校验文件](https://github.com/XisFool/Obsidian-Prism4ChatGPT/releases/download/v0.2.0-preview.19/Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe.sha256) 与安装包放在同一目录，运行以下命令比对两行哈希值是否一致（`Get-FileHash` 在 Windows PowerShell 5.1 和 PowerShell 7 中均可用）：
 
 ```powershell
 (Get-FileHash -Algorithm SHA256 .\Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe).Hash
 Get-Content .\Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe.sha256
 ```
 
-安装在注册插件阶段中止时，可查看安装目录下的 `install-error.txt`。对于执行失败的命令，文件记录步骤与退出码，不包含命令自身的错误输出；其他错误可能显示说明或错误代码。文件可能是上一次失败留下的，请先确认修改时间；安装器在更早阶段中止（例如提示 Prism 仍在运行）时不会更新它。处理办法见[常见问题](#常见问题)。
+</details>
+
+---
 
 ## 快速上手
 
-1. 打开 **ChatGPT + Prism**，或在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**（见下文）。
-2. 在 Codex 或 ChatGPT 主聊天页点击右上角棱镜，或按 **Alt + Shift + P**。要看完整动画舞台，可从 Codex 侧边栏「更多」（部分版本为「探索」）或插件详情页选择 **打开酒馆**。
-3. 调整主题配色（随系统 / 宿主原色 / 深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）、氛围光、波纹强度与触发方式（点击与打字 / 仅点击 / 仅打字）、光标微澜与光斑、桌宠阵容。改动会自动保存，抽屉与酒馆共用设置。
+| 入口 | 适用场景 | 行为说明 |
+| --- | --- | --- |
+| **ChatGPT + Prism**（推荐） | 冷启动即带全套效果 | 自动通过回环调试参数拉起商店版 ChatGPT 并挂载效果 |
+| **原 ChatGPT 图标 + 插件详情页** | 习惯使用官方快捷方式 | 在 Codex 插件管理打开 **Prism Tavern Preview**，点击 **启用 Prism（必要时重启 ChatGPT）**；握手仅几秒，期间请保持主窗口在前台。完全退出后需重新启用 |
+| **关闭 Prism 效果** | 临时恢复原生界面 | 在同一插件详情页点击即可立即生效，无需重启 ChatGPT |
 
-### Prism 抽屉
+1. 启动后在 Codex 或 ChatGPT 主聊天页点击右上角棱镜或按 **Alt + Shift + P**，即可随时切换预设、配色、光晕、波纹与桌宠阵容。
+2. 需要查看动画选角舞台或全部细项时，从侧边栏「更多」（部分版本为「探索」）或插件详情页点击 **打开酒馆**。
+3. 偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载均会保留。
 
-在「外观与波纹」调整配色和特效，在「桌宠」切换阵容。若标题栏空间不足，棱镜会隐藏，仍可用 **Alt + Shift + P** 打开抽屉。
+**卸载**：在 Windows「已安装的应用」中卸载 **ChatGPT + Prism (Preview)**，随后退出并重开 ChatGPT。如果插件列表中仍残留旧版 **Prism Tavern**，请在插件管理中手动移除；若卸载提示 `Could not remove Prism Tavern or the launcher.`，请查看安装目录 `install-error.txt` 并对照下方[常见问题](#常见问题)排查。
 
-拖动抽屉左沿调宽，双击恢复默认宽度。点击图钉可在宽窗口中并排显示聊天和抽屉。窗口变窄或右侧面板展开时，抽屉会覆盖聊天区。在抽屉内按 **Esc** 收起。
+关于官方图标为何暂无法免重开自动加载、双开通知冲突与隔离验证流程，详见 [**Windows 启动方式与架构说明**](./docs/windows-launch.md)。
 
-如果图标和快捷键都不可用，请先关闭弹窗，回到主聊天页并确认已通过 **ChatGPT + Prism** 启动。[查看 Windows 启动说明](./docs/windows-launch.md)
-
-### 输入框彩边、桌宠反光和消息气泡
-
-`0.2.0-preview.16` 修复了 Codex 和 ChatGPT 新会话中彩边露出直角的问题。输入框从单行展开为多行时，彩边会跟随圆角和尺寸变化。从 **ChatGPT + Prism** 打开 Codex，在酒馆开启聊天背景并把氛围光调到 35% 或更高。选择任一 Prism 配色可以同时体验消息气泡。
-
-- 在输入框内沿边缘移动鼠标，彩虹高光会跟着移动，移出后淡去。高光靠近桌宠时，桌宠身上会映出相应的色调。
-- 把鼠标移到自己已发送的消息上，观察气泡的描边和光泽。可以在同一条消息里照常选字、点链接。
-- 普通 Codex 输入区的主宠和迷你小螃蟹共用输入框上沿作为脚底基准。可以在酒馆选择带小螃蟹的阵容，回到输入框对照。
-
-### 酒馆主题与 ChatGPT 外观
-
-从 `0.2.0-preview.14` 起，可在酒馆「外观与波纹」中联动 ChatGPT 的全局颜色模式。
-
-- 选择**深空黑曜**或**暖炭玄岩**时，ChatGPT 切换到深色。
-- 选择**白昼冷晶**或**暖白画册**时，ChatGPT 切换到浅色。
-- 选择**宿主原色**时，聊天背景采用 ChatGPT 原有底色，颜色模式恢复到第一次联动前的设置，包括「系统」。连续切换配色或重启 Prism 后仍可恢复。
-- 选择**随系统**时，Prism 背景跟随 ChatGPT 当前的明暗，ChatGPT 的颜色模式保持当前设置。
-
-如果酒馆提示配色已保存但 ChatGPT 外观应用失败，请确认 Prism 已启用，然后重新点选配色。此联动已在微软商店版 ChatGPT `26.1201.5006.0` 的 Codex 模式中验证。
-
-偏好保存在 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`，升级和卸载都不会丢失。不需要调整时不必进入酒馆。
-
-## 使用
-
-- **使用原来的 ChatGPT 图标**：打开 ChatGPT，在 Codex 插件管理的 **Prism Tavern Preview** 详情页点击 **启用 Prism（必要时重启 ChatGPT）**。点击后握手只有几秒，期间请保持 ChatGPT 主窗口在前台；完全退出 ChatGPT 后再打开时需要重新启用。
-- **关闭效果**：在插件详情页点击 **关闭 Prism 效果**，无需重启 ChatGPT。
-- **卸载**：在 Windows「已安装的应用」中卸载 **ChatGPT + Prism (Preview)**，然后退出并重新打开 ChatGPT。用户偏好会保留。若卸载时提示 `Could not remove Prism Tavern or the launcher.`，卸载会中止；请查看安装目录下的 `install-error.txt` 并按[常见问题](#常见问题)排查，再重试。
+---
 
 ## 常见问题
 
-- 首次打开酒馆时若提示**「未能显示 打开酒馆」**，请点击 **重试**。如果只想调整配色或桌宠，可回到 Codex 或 ChatGPT 主聊天页按 **Alt + Shift + P**。
-- **安装中止，`install-error.txt` 提示「plugin marketplace list 步骤失败（退出码 1）」**：安装器依赖的 `codex plugin marketplace list` 在你的 Codex 配置下返回了非 0，而安装器不会把这条命令自己的报错写进 `install-error.txt`。请用商店版内置的 `codex.exe` 手动运行一次 `plugin marketplace list --json` 看完整报错，并确认使用的 Codex 配置目录与安装时相同。如果报错指向某个已注册但不存在的插件市场目录，备份该目录下的 `config.toml`（默认路径为 `%USERPROFILE%\.codex\config.toml`；设置了绝对路径 `CODEX_HOME` 时使用该目录）后删除那一段失效注册，再重跑安装包。原因未确认前不要直接改配置文件。
-- **酒馆设置能保存，但聊天区没有效果**：先在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**；ChatGPT 窗口被最小化或隐藏时不会绘制，请把窗口切到前台。仍不生效时，完全退出 ChatGPT，再从开始菜单打开 **ChatGPT + Prism**。
-- **提示「检测到多个 ChatGPT 实例」或会话已在另一个窗口打开**：先保留能继续输入的窗口，等任务结束、保存草稿后，在多余的窗口按 Ctrl+Q 正常退出。若刚从旧版升级，请完全退出所有 ChatGPT 实例，再从 **ChatGPT + Prism** 打开。无需删除会话或锁文件。
-- **提示「此次启用请求已过期」或「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」**：握手只有几秒，期间 ChatGPT 主窗口必须保持前台且可见；点完不要切走窗口，在前台插件详情页重新点击即可。
-- **提示 `Prism is still running. Close it and try again.`**：先完全退出 **ChatGPT + Prism**（确认任务管理器里没有 `Prism.Windows.exe` 进程），再重新运行安装包。
-- **提示「ChatGPT 尚未退出」或「ChatGPT 已通过另一个入口重新打开」**：按提示完成客户端的退出确认，或回到 **ChatGPT + Prism** 入口重新打开。
+<details>
+<summary>展开排查清单（酒馆加载超时 / 安装中止 / 启用过期 / 多实例冲突）</summary>
+
+- **首次打开酒馆提示「未能显示 打开酒馆」**：点击 **重试** 即可；若只想调配色或桌宠，可直接回到主聊天页按 **Alt + Shift + P**。
+- **安装中止，`install-error.txt` 写「Prism 的 plugin marketplace list 步骤失败（退出码 1）。」**：安装器只记录步骤名与退出码，不含命令 stderr；文件也可能是上次失败留下的，请先看修改时间（更早阶段如提示 Prism 仍在运行时不会更新它）。请用商店版内置 `codex.exe` 手动运行 `plugin marketplace list --json` 查看完整报错，并确保使用的 `CODEX_HOME` 与安装时一致。若指向已删除的市场目录，备份该目录下的 `config.toml`（默认为 `%USERPROFILE%\.codex\config.toml`）后移除失效注册，再重跑安装包。
+- **酒馆设置能保存，但聊天区没有效果**：确认已在插件详情页点击 **启用 Prism（必要时重启 ChatGPT）**，且 ChatGPT 窗口未最小化或隐藏。仍无效时，完全退出 ChatGPT 后改从 **ChatGPT + Prism** 启动。
+- **酒馆提示「配色已保存。应用 ChatGPT 外观失败，请重试。」或「请确认 Prism 已启用，然后重新点选配色以应用 ChatGPT 外观。」**：确认 Prism 已启用且主窗口可见，再重新点选配色。
+- **提示「检测到多个 ChatGPT 实例」或会话已在另一个窗口打开**：保留能正常输入的窗口，等任务结束、保存草稿后，在多余窗口按 `Ctrl+Q` 正常退出；从旧版升级后请完全退出全部实例再从 **ChatGPT + Prism** 启动。无需删除会话或锁文件。
+- **提示「此次启用请求已过期」或「请在前台 ChatGPT 主窗口的插件详情页重新点击启用 Prism」**：握手只有几秒，期间主窗口需保持前台可见，点完勿切走窗口。
+- **提示 `Prism is still running. Close it and try again.`**：完全退出 **ChatGPT + Prism**（确认任务管理器无 `Prism.Windows.exe`）后重跑安装包。
+- **提示「ChatGPT 尚未退出」或「ChatGPT 已通过另一个入口启动」**：按提示完成退出确认，或回到 **ChatGPT + Prism** 重新启动。
+
+</details>
+
+---
 
 ## 给 AI 助手
 
-仓库内的 [`skill/prism-chatgpt-setup/`](./skill/prism-chatgpt-setup/SKILL.md) 是一份 Agent Skill，说明如何把 Prism 安装进 ChatGPT、验证安装状态、排查故障并指导用户上手。AI 助手可以直接阅读该文件；需要自动加载时，把该目录复制到所用助手的 skills 目录（各工具位置不同，请按其文档确认）。
+仓库内置 [`skill/prism-chatgpt-setup/`](./skill/prism-chatgpt-setup/SKILL.md) Agent Skill，完整记录安装、只读验证、故障排查与上手指引。AI 助手可直接阅读该文件；如需自动加载，将其目录复制到所用助手的 skills 目录（位置以各工具文档为准）。
 
 <a id="building-from-source"></a>
 
 ## 从源码构建
 
-当前维护 Windows 启动器与酒馆。关于官方图标的启动限制、旧版代码和验证方法，请参阅[启动方式与架构说明](./docs/windows-launch.md)。
+<details>
+<summary>构建命令与前置依赖（PowerShell 7 / .NET 10 SDK / NSIS / npm）</summary>
 
-需要 PowerShell 7、.NET 10 SDK、NSIS 和 npm。从仓库根目录运行，暂存目录必须尚不存在：
+从仓库根目录运行，暂存目录必须尚不存在：
 
 ```powershell
 ./scripts/Build-WindowsRelease.ps1 `
@@ -168,12 +219,35 @@ Get-Content .\Prism-for-ChatGPT-0.2.0-preview.19-win-x64.exe.sha256
   -Staging '../ai_scratchpad/prism-preview-staging'
 ```
 
-脚本会下载并校验 Node.js 运行时，生成安装包和 SHA-256 文件。可通过 `-Dotnet`、`-MakeNsis` 指定工具路径，或通过 `-NodeArchive` 使用符合固定校验值的本地压缩包。安装包属于临时产物，验证后请清理。
+脚本会自动下载并校验 Node.js `24.23.0` x64 运行时，打包 `Prism-Windows-Source.zip` 对应源码，生成安装包与 `.sha256` 校验文件。可通过 `-Dotnet`、`-MakeNsis` 指定工具路径，或通过 `-NodeArchive` 传入符合固定校验值的本地压缩包。安装包属于临时产物，验证后请及时清理。
 
-## 兼容性与许可
+更多验证方法（隔离启动测试、渲染与酒馆测试、官方图标复验清单）见 [Windows 启动方式与架构说明](./docs/windows-launch.md#如何复验)。
 
-本版面向 Windows 11 x64 的微软商店版 ChatGPT。我们在 `26.1215.2850.0` 的隔离副本中验证了 Codex 和 ChatGPT 工作模式的快捷设置。两个模式都能通过右上角棱镜打开抽屉、读取六档配色、切换到桌宠页并收起抽屉。
+</details>
 
-输入框彩边、桌宠和气泡曾在 `26.1209.2770.0` 的 Codex 模式用源码构建验证。此前预览版也在 `26.1201.5006.0` 和 `26.1123.13983.0` 核对过启动器和聊天效果。在 `26.1209.4107.0` 上验证了 Codex 和 ChatGPT 模式中新会话与已有会话的输入框彩边。在 `26.1212.2500.0` 的隔离副本中验证了 preview.18 的 Codex 抽屉和 ChatGPT 聊天区底部的波纹。在 `26.1212.4238.0` 的隔离副本中安装 preview.18 后，确认显示「Windows 设置未完成」提示时，ChatGPT 的背景和点击波纹仍可覆盖聊天区底部。
+---
 
-本项目基于 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 和 [Obsidian Prism4DSH](https://github.com/Xintao-H/Obsidian-Prism4DSH)，以 GPL-3.0-only 分发。版权、上游署名与第三方许可见 [LICENSE](./LICENSE)、[NOTICE](./NOTICE) 和 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+## 兼容性、安全边界与许可
+
+### 兼容性验证
+
+面向 Windows 11 x64 的微软商店版 ChatGPT：
+
+- **`26.1215.2850.0`（隔离副本，`preview.19`）**：已验证 Codex 与 ChatGPT 工作模式的右上角棱镜、抽屉开合、六档配色读取与桌宠页切换。
+- **`26.1212.2500.0` / `26.1212.4238.0`（隔离副本，`preview.18`）**：已验证 Codex 抽屉以及 ChatGPT 聊天区底部背景与点击波纹（含显示「Windows 设置未完成」提示时）。
+- **`26.1209.2770.0` / `26.1209.4107.0`**：已验证 Codex 与 ChatGPT 模式新/旧会话的输入框彩边、桌宠与消息气泡。
+- **`26.1201.5006.0` / `26.1123.13983.0`**：早期预览版核对过启动器、聊天效果及首次明暗联动。
+
+### 安全与边界
+
+- **仅作界面增强**：不修改商店版 `app.asar` 或二进制文件，不读取会话凭据或令牌，不提供 API 代理、中转或多账号切换。
+- **本机回环通信**：启动器通过官方 `ActivateApplication` 仅在本次启动传递 `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1`，所有渲染桥与偏好通信均限于本机回环与本地 `%LOCALAPPDATA%\PrismChatGPTWindows\preferences.json`。
+- **无担保声明**：软件按 `GPL-3.0-only` 以“现状（AS IS）”提供，宿主客户端更新可能暂时影响界面效果，请以实际版本验证为准。
+
+### 上游致谢与开源协议
+
+本项目基于 [**RMvdesi/obsidian-prism**](https://github.com/RMvdesi/obsidian-prism) 与 [**Xintao-H/dsh-lumatide**](https://github.com/Xintao-H/dsh-lumatide)（原名 `Obsidian-Prism4DSH`），以 **`GPL-3.0-only`** 分发。版权、修改说明、上游署名与第三方依赖许可详见 [LICENSE](./LICENSE)、[NOTICE](./NOTICE) 和 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+
+```markdown
+> Built upon [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) by [@RMvdesi](https://github.com/RMvdesi) and [LumaTide](https://github.com/Xintao-H/dsh-lumatide) (formerly `Obsidian-Prism4DSH`), adapted for Windows ChatGPT in [Obsidian-Prism4ChatGPT](https://github.com/XisFool/Obsidian-Prism4ChatGPT). Licensed under [GPL-3.0-only](https://www.gnu.org/licenses/gpl-3.0.html).
+```

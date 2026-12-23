@@ -1,6 +1,6 @@
 # Windows 启动方式与架构
 
-适用于 Windows 商店版 ChatGPT。2026-12-13 在客户端 `26.1209.2770.0`、内置 Codex CLI `0.177.1` 上核对了启动方式。源码版 preview.18 的抽屉和聊天区底部波纹已在 `26.1212.2500.0` 的隔离副本中验证。2026-12-17 用本地 preview.18 安装包在 `26.1212.4238.0` 的隔离副本中复测了 ChatGPT 模式下带有 Windows 设置提示的会话，背景和点击波纹均覆盖聊天区底部。桌面插件接口和宿主界面可能随版本改变。
+适用于 Windows 商店版 ChatGPT。2026-12-13 在客户端 `26.1209.2770.0`、内置 Codex CLI `0.177.1` 上核对了启动方式。源码版 preview.18 的抽屉和聊天区底部波纹已在 `26.1212.2500.0` 的隔离副本中验证。2026-12-17 用本地 preview.18 安装包在 `26.1212.4238.0` 的隔离副本中复测了 ChatGPT 模式下带有 Windows 设置提示的会话，背景和点击波纹均覆盖聊天区底部。`preview.19` 已在 `26.1215.2850.0`（本机当前内置 CLI `0.179.0-alpha.5.1`）的隔离副本中验证 Codex 与 ChatGPT 工作模式的右上角棱镜、抽屉开合、六档配色读取与桌宠页切换。桌面插件接口和宿主界面可能随版本改变。
 
 ## 安装后，为什么有酒馆却没有聊天特效？
 
@@ -10,21 +10,23 @@
 | --- | --- | --- |
 | 官方 ChatGPT 图标 | 可从侧栏打开已安装的酒馆。普通启动未提供完整效果所需的连接。 | 继续使用已有窗口。 |
 | ChatGPT + Prism | 启动器带上本机调试参数启动 ChatGPT，连接后加载效果。 | 若已有可连接的实例，启动器会尝试复用。否则会请求正常退出再重开。 |
-| 插件详情页的「启用 Prism」 | 需要先打开 ChatGPT 才能使用。 | 在前台窗口请求启用，必要时会重开。建议先保存草稿并等待进行中的任务结束。 |
+| 插件详情页的「启用 Prism（必要时重启 ChatGPT）」 | 需要先打开 ChatGPT 才能使用。 | 在前台窗口请求启用，必要时会重开。建议先保存草稿并等待进行中的任务结束。 |
 
-**现阶段若要一次冷启动就有全部效果，请使用 ChatGPT + Prism。** 安装和升级步骤见[项目首页](../README.md#安装)。添加 Git 仓库作为插件市场不会执行 Windows 打包脚本，源码树也不包含预构建的酒馆和运行时。
+**现阶段若要一次冷启动就有全部效果，请使用 ChatGPT + Prism。** 安装和升级步骤见[项目首页](../README.md#安装与升级)。添加 Git 仓库作为插件市场不会执行 Windows 打包脚本，源码树也不包含预构建的酒馆和运行时。
 
 ## Prism Dock（preview.19）
 
 从 **ChatGPT + Prism** 启动并进入 Codex 或 ChatGPT 主聊天页，点击标题栏右侧的棱镜，或按 **Alt + Shift + P**。在「外观与波纹」调整配色和特效，在「桌宠」快速选角。要看完整动画舞台，请从侧边栏「更多」（部分版本为「探索」）或插件详情页选择「打开酒馆」。插件详情页的设置、启用与关闭入口保持原样。
 
-抽屉默认覆盖聊天右侧。拖动左沿调宽，双击左沿恢复 424 像素。点击图钉后，工作区能保留至少 680 像素且没有冲突面板时才分栏。取消固定后，点击外部可收起。在抽屉内按 Esc 可关闭。宽度和固定状态保存在本机窗口存储中，重启后默认收起。
+抽屉默认覆盖聊天右侧。拖动左沿调宽（`380–560 px`），聚焦 `#resize` 后可用 `←` / `→` 按 `10 px` 微调，双击左沿恢复 `424 px`。点击图钉后，仅在窗口总宽满足工作区至少保留 `680 px` 且抽屉有 `380 px` 可用（即 `box.left + 680 + 380` px 以上）且没有冲突右侧面板时才分栏。取消固定后，点击外部可收起。在抽屉内按 Esc 可关闭。宽度和固定状态保存在本机窗口存储 `prism.windows.dock.v1` 中，重启后默认收起。
 
 Prism 会跳过隐藏的标题栏，只在当前可见的标题栏放置棱镜。如果空间不足，可以按 **Alt + Shift + P** 打开抽屉。
 
+在抽屉内切换两款深色或两款浅色配色时，聊天背景会立即预览新配色；跨深浅色切换时，渲染器会等待 ChatGPT 完成明暗模式同步后再刷新，减少闪色。
+
 从 preview.19 起，ChatGPT 模式（部分界面显示为「ChatGPT 工作」或 ChatGPT Work）也支持抽屉和快捷键。Prism 通过主输入框识别聊天页，侧栏折叠不影响识别。若快捷键无效，请关掉弹窗并回到主聊天页，确认 Prism 已启用。
 
-两种模式都可使用聊天背景、波纹和桌宠。开启 Prism 配色和聊天背景后，即使输入框上方显示「Windows 设置未完成」，背景也应延伸到聊天区底部。点击输入框旁边的空白处可检查波纹。请先确认波纹触发方式包含点击，并且没有启用减少动态效果。
+两种模式都可使用聊天背景、波纹和桌宠。开启 Prism 配色和聊天背景后，即使输入框上方显示「Windows 设置未完成」，背景也应延伸到聊天区底部。点击输入框旁边的空白处可检查波纹。请先确认波纹触发方式包含点击、波纹强度未设为「关闭」，并且未启用「减少动态效果」（或系统开启减少动态效果时已勾选「忽略系统减弱动画」）。
 
 首次从插件详情打开酒馆时，客户端有时会在载入酒馆前报告沙箱超时。Prism 接入后会在识别到该弹窗的首次加载超时时尝试一次「重试」。仍未显示时，可手动重试或从侧边栏打开酒馆。侧边栏若提示「未能显示 打开酒馆」，请点击「重试」。
 
@@ -72,7 +74,7 @@ Windows 应用列表中的 ChatGPT 入口是 `OpenAI.Codex_2p2nqsd0c76g0!App`。
 
 [微软应用列表说明](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.core.applistentry.launchasync#remarks)说明点击应用条目时不传参。[应用激活 API](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication)允许调用者为单次启动传参，无法将其保存到原图标。执行别名和登录启动也有各自的触发方式。
 
-Prism 依赖[启动阶段的 Electron 参数](https://www.electronjs.org/docs/latest/api/command-line-switches/)。当前商店版未找到可持久配置这些参数的公开选项。ChatGPT 的[浏览器开发者模式](https://learn.chatgpt.com/docs/browser#developer-mode)面向连接的浏览器会话，无需为 Prism 打开。让酒馆服务自动调用当前启用按钮，仍会遇到普通窗口需要重开的情况。
+Prism 依赖[启动阶段的 Electron 参数](https://www.electronjs.org/docs/latest/api/command-line-switches/)。当前商店版未找到可持久配置这些参数的公开选项。ChatGPT 的[浏览器开发者模式](https://learn.chatgpt.com/docs/browser#developer-mode)面向连接的浏览器会话，无需为 Prism 打开。让酒馆服务自动调用当前 `enable_prism` MCP 工具，仍会遇到普通窗口需要重开的情况。
 
 ## 当前维护范围
 
@@ -80,9 +82,9 @@ Prism 依赖[启动阶段的 Electron 参数](https://www.electronjs.org/docs/la
 | --- | --- |
 | [Windows 构建脚本](../scripts/Build-WindowsRelease.ps1)和[项目文件](../windows/Prism.Windows.csproj) | 项目文件的 `Version` 是 Windows 版本来源。安装器、插件清单、酒馆服务和界面使用该版本。 |
 | [酒馆服务](../plugins/prism/server/index.mjs)和[界面](../plugins/prism/ui/app.mjs) | 在侧栏展示酒馆、保存偏好，并接受用户发起的启用或关闭请求。 |
-| [窗口选择](../windows/WindowsClient.cs)和[宿主启动](../native/LocalHost.cs) | 找到合适的窗口，必要时请求重开。启动器使用本机回环调试连接，需要时再启用。 |
-| [渲染桥](../windows/RendererBridge.cs)和[渲染器](../windows/renderer.mjs) | 将聊天背景、波纹、彩边和桌宠挂到真实页面，持续应用设置。宿主更新后要复查输入框定位和[外观联动](../windows/host-appearance.mjs)。 |
-| [Dock](../windows/dock.mjs)和[偏好通信](../windows/DockPreferences.cs) | 通过现有渲染桥取回受限偏好请求，按需用随包 Node 调用本地 MCP 服务。和酒馆共用[设置控件与保存队列](../plugins/prism/ui/preferences-ui.mjs)。 |
+| [窗口选择](../windows/WindowsClient.cs)和[宿主启动](../native/LocalHost.cs) | 找到合适的窗口，必要时请求重开。激活商店版 ChatGPT 时统一传入 `--remote-debugging-port=0 --remote-debugging-address=127.0.0.1` 仅限本机回环连接。 |
+| [渲染桥](../windows/RendererBridge.cs)和[渲染器](../windows/renderer.mjs) | 将聊天背景、波纹、彩边和桌宠挂到真实页面，持续应用设置；同极性即时预览、跨极性等待宿主外观同步。宿主更新后要复查输入框定位和[外观联动](../windows/host-appearance.mjs)。 |
+| [Dock](../windows/dock.mjs)和[偏好通信](../windows/DockPreferences.cs) | 通过 `Runtime.addBinding`（`__prismDockChanged`）唤醒渲染桥取回受限偏好请求，按需用随包 Node 调用安装目录下的本地 MCP 服务并复用进程（空闲 `30 s` 回收）。和酒馆共用[设置控件与保存队列](../plugins/prism/ui/preferences-ui.mjs)。 |
 
 从源码版 `0.2.0-preview.15` 起，仅维护 Windows 发行入口。旧伴随程序、独立 Native 套件和各自的打包脚本可在[退役前的提交](https://github.com/XisFool/Obsidian-Prism4ChatGPT/tree/97ccda4e2d5a36bb1d09bcca6acf0c8117059755)查阅。`native/` 中保留 Windows 仍编译的三个 C# 文件和桌宠渲染组件。旧版酒馆用于兼容性验证，首次没有 Windows 偏好时仍可[迁移旧阵容](../plugins/prism/server/preferences.mjs)，其余设置使用 Windows 默认值。
 
